@@ -88,11 +88,12 @@ export const createSfx = (): SfxController => {
     click(1600, 0, 0.08)
   }
 
+  /** 三声分别对齐：左手摸到弹匣 / 旧匣拔出 / 新匣插到位（RELOAD_TIME 2.1s） */
   const reload = (): void => {
     if (muted) return
-    click(720, 0, 0.09)
-    click(520, 0.38, 0.09)
-    click(900, 0.9, 0.06)
+    click(560, 0.38, 0.09)
+    click(720, 0.92, 0.07)
+    click(980, 1.8, 0.09)
   }
 
   const toggleMute = (): boolean => {

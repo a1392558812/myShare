@@ -240,7 +240,7 @@ onMounted(() => {
     renderScene(ctx, camera, viewWidth, viewHeight)
 
     if (weaponSprite) {
-      const reloadElapsed = weapon.reloadRemaining > 0 ? 1 - weapon.reloadRemaining / RELOAD_TIME : 0
+      const reloadPhase = weapon.reloadRemaining > 0 ? 1 - weapon.reloadRemaining / RELOAD_TIME : -1
       drawWeapon(
         ctx,
         weaponSprite,
@@ -249,7 +249,8 @@ onMounted(() => {
           bobY: Math.abs(Math.cos(bobPhase)) * viewHeight * 0.007 * bobBlend,
           recoil: weapon.recoil,
           flash: weapon.flashRemaining / FLASH_TIME,
-          reloadProgress: Math.sin(Math.PI * reloadElapsed),
+          reloadProgress: reloadPhase < 0 ? 0 : Math.sin(Math.PI * reloadPhase),
+          reloadPhase,
         },
         viewWidth,
         viewHeight,
