@@ -18,7 +18,9 @@ import typescript from 'highlight.js/lib/languages/typescript'
 import xml from 'highlight.js/lib/languages/xml'
 import yaml from 'highlight.js/lib/languages/yaml'
 import DOMPurify from 'dompurify'
-import MarkdownItAnchor from 'markdown-it-anchor'
+
+/** 标题悬停锚点的类名，与样式、大纲共用 */
+export const HEADING_ANCHOR_CLASS = 'mdplus-anchor'
 
 /** 代码高亮按需注册的常见语言 */
 const HIGHLIGHT_LANGUAGES = {
@@ -85,13 +87,60 @@ markdown.use(footnote)
 markdown.use(mark)
 markdown.use(sub)
 markdown.use(sup)
-// 标题 id + GitHub 风格悬停锚点，统一由社区插件 markdown-it-anchor 生成
-markdown.use(MarkdownItAnchor, {
-  permalink: MarkdownItAnchor.permalink.linkInsideHeader({
-    class: 'mdplus-anchor',
-    symbol: '#',
-  }),
-})
+
+/**
+ * 生成标题 slug：保留中英文/数字/下划线/连字符，空白转连字符，去除其余标点
+ * @param text 标题纯文本
+ * @returns 可作为 HTML id 的字符串
+ */
+const slugifyHeading = (text: string): string => {
+  const slug = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^\p{L}\p{N}_-]/gu, '')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return slug.length > 0 ? slug : 'section'
+}
+
+/**
+ * 为标题写入唯一 id，并在标题末尾追加悬停锚点（自实现）。
+ * 锚点为空的 <a>，'#' 由 CSS ::after 渲染，避免污染标题纯文本。
+ * @param md markdown-it 实例
+ */
+const headingAnchorPlugin = (md: InstanceType<typeof MarkdownIt>): void => {
+  md.core.ruler.push('mdplus_heading_anchor', (state) => {
+    const usedSlugs = new Map<string, number>()
+
+    state.tokens.forEach((token, index) => {
+      if (token.type !== 'heading_open') {
+        return
+      }
+      const inline = state.tokens[index + 1]
+      if (!inline || inline.type !== 'inline') {
+        return
+      }
+
+      const text = (inline.children ?? [])
+        .filter((child) => child.type === 'text' || child.type === 'code_inline')
+        .map((child) => child.content)
+        .join('')
+      const base = slugifyHeading(text.length > 0 ? text : inline.content)
+      const count = usedSlugs.get(base) ?? 0
+      usedSlugs.set(base, count + 1)
+      const id = count === 0 ? base : `${base}-${count}`
+
+      token.attrSet('id', id)
+
+      const anchor = new state.Token('html_inline', '', 0)
+      anchor.content = `<a class="${HEADING_ANCHOR_CLASS}" href="#${id}" aria-hidden="true"></a>`
+      inline.children = [...(inline.children ?? []), anchor]
+    })
+  })
+}
+
+markdown.use(headingAnchorPlugin)
 
 const defaultLinkOpen =
   markdown.renderer.rules.link_open ??
