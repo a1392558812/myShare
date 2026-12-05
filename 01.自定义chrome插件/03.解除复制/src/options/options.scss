@@ -1,0 +1,19 @@
+/* 管理页复用 Popup 组件，只调整页面级尺寸与留白。 */
+body {
+  width: auto;
+  padding: 24px;
+}
+
+.container {
+  max-width: 760px;
+  min-height: auto;
+  margin: 0 auto;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-card);
+  box-shadow: var(--shadow);
+}
+
+.domain-list-section {
+  max-height: 520px;
+}

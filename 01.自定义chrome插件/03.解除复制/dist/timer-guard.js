@@ -1,0 +1,1 @@
+(function(){var e={blockIntervals:!1},t=window.setInterval.bind(window);window.setInterval=(n,r,...i)=>t(typeof n==`function`?function(...t){e.blockIntervals||n.apply(this,t)}:n,r,...i),window.addEventListener(`message`,t=>{if(t.source!==window)return;let n=t.data;n&&n.source===`unblock-copy`&&n.type===`UNBLOCK_GUARDS`&&(e.blockIntervals=n.guards?.timer===!0)})})();

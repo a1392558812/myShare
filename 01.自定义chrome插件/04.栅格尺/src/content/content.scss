@@ -1,0 +1,20 @@
+.grid-ruler-overlay {
+  pointer-events: none;
+  overflow: hidden;
+  background: transparent;
+
+  canvas {
+    display: block;
+    pointer-events: none;
+  }
+}
+
+.grid-ruler-handle,
+.grid-ruler-rotate-handle {
+  box-sizing: border-box;
+  transition: box-shadow 0.15s ease;
+
+  &:hover {
+    box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.35) !important;
+  }
+}
