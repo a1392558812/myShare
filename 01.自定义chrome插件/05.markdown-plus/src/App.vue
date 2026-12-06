@@ -50,15 +50,44 @@
             <span>预览</span>
             <span class="pane__tag">实时渲染</span>
           </div>
-          <div class="preview-scroll">
+          <div ref="previewScroll" class="preview-scroll">
             <PreviewPane :html="renderedHtml" :empty="content.length === 0" />
           </div>
         </section>
-        <aside v-show="outlineVisible && mode !== 'edit'" class="pane pane--outline">
+        <aside
+          v-show="outlineVisible && mode !== 'edit'"
+          class="pane pane--outline"
+          :style="{ flexBasis: `${outlineWidth}px`, order: outlineSide === 'left' ? -1 : 2 }"
+        >
+          <div
+            class="outline-resizer"
+            :class="[`outline-resizer--${outlineSide}`, { 'is-dragging': outlineResizing }]"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="拖拽调整大纲宽度"
+            @pointerdown="startOutlineResize"
+          ></div>
           <div class="pane__header">
             <span>大纲</span>
+            <div class="pane__header-actions">
+              <button class="pane__action" type="button" :title="outlineSide === 'right' ? '大纲移到左侧' : '大纲移到右侧'"
+                @click="toggleOutlineSide">
+                {{ outlineSide === 'right' ? '靠左' : '靠右' }}
+              </button>
+              <button class="pane__action" type="button"
+                :title="outlineCollapsedAll ? '展开全部标题' : '折叠全部标题'"
+                @click="outlineCollapsedAll = !outlineCollapsedAll">
+                {{ outlineCollapsedAll ? '展开' : '折叠' }}
+              </button>
+            </div>
           </div>
-          <div ref="tocElement" class="outline-toc"></div>
+          <OutlinePane
+            class="outline-toc"
+            :headings="outlineHeadings"
+            :active-id="outlineActiveId"
+            :collapsed-all="outlineCollapsedAll"
+            @navigate="scrollToHeading"
+          />
         </aside>
       </template>
     </main>
@@ -101,8 +130,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import EditorPane from '@/components/EditorPane.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import OutlinePane from '@/components/OutlinePane.vue'
 import PreviewPane from '@/components/PreviewPane.vue'
-import tocbot from 'tocbot'
+import { useOutline } from '@/composables/useOutline'
+import { useOutlineLayout } from '@/composables/useOutlineLayout'
 import { measureDocument, renderMarkdown } from '@/core/markdown'
 import { useDocument } from '@/composables/useDocument'
 import { extractMarkdownDrop } from '@/utils/file'
@@ -149,45 +180,35 @@ const workspaceClass = computed(() => {
 })
 
 const outlineVisible = ref(true)
-const tocElement = ref<HTMLElement | null>(null)
+const outlineCollapsedAll = ref(false)
+const previewScroll = ref<HTMLElement | null>(null)
 
-let tocInitialized = false
+const {
+  width: outlineWidth,
+  side: outlineSide,
+  isResizing: outlineResizing,
+  startResize: startOutlineResize,
+  toggleSide: toggleOutlineSide,
+} = useOutlineLayout()
 
-/** 初始化或同步 tocbot 大纲（社区库负责目录构建、滚动高亮与平滑滚动） */
-const syncTocbot = (): void => {
-  if (!tocElement.value) {
-    return
-  }
-  if (!tocInitialized) {
-    if (!document.querySelector('.preview-scroll')) {
-      return
-    }
-    tocbot.init({
-      tocElement: tocElement.value,
-      contentSelector: '.markdown-body',
-      headingSelector: 'h1, h2, h3, h4, h5, h6',
-      orderedList: false,
-      scrollSmooth: false,
-      collapseDepth: 6,
-      headingsOffset: 16,
-      scrollContainer: '.preview-scroll',
-      disableTocScrollSync: true,
-      headingLabelCallback: (text) => {
-        return text.replace(/#\s*$/, '').trim()
-      },
-    })
-    tocInitialized = true
-    return
-  }
-  tocbot.refresh()
-}
+const {
+  headings: outlineHeadings,
+  activeId: outlineActiveId,
+  refresh: refreshOutline,
+  scrollTo: scrollToHeading,
+} = useOutline({
+  root: previewScroll,
+  scrollRoot: previewScroll,
+  // 标题 scroll-margin-top 为 16px，判定线取 24px 保证点击落点后立即激活
+  offset: 24,
+})
 
 watch(renderedHtml, () => {
-  nextTick(syncTocbot)
+  nextTick(refreshOutline)
 })
 
 watch(hasDocument, () => {
-  nextTick(syncTocbot)
+  nextTick(refreshOutline)
 })
 
 const saveStateText = computed(() => {
@@ -303,10 +324,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('drop', handleDrop)
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('beforeunload', handleBeforeUnload)
-  if (tocInitialized) {
-    tocbot.destroy()
-    tocInitialized = false
-  }
 })
 </script>
 
@@ -482,61 +499,93 @@ onBeforeUnmount(() => {
   }
 }
 
+.pane__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pane__action {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
 .preview-scroll {
   flex: 1;
   min-height: 0;
-  /* tocbot scrollContainer 依赖标题 offsetTop 与容器 scrollTop 同坐标系，
-     必须让本容器成为标题的 offsetParent，否则高亮判定会滞后一个页头高度 */
-  position: relative;
   overflow: auto;
   padding: 26px 34px 72px;
 }
 
-/* 大纲侧栏（目录由 tocbot 渲染，样式通过 :deep 作用于库生成的 DOM） */
+/* 大纲侧栏（目录与折叠交互由 OutlinePane 组件负责，宽度/位置由 useOutlineLayout 管理） */
 .pane--outline {
+  position: relative;
+  /* 让拖拽手柄可以溢出到面板间隙，同时内部滚动仍由 OutlinePane 自身裁剪 */
+  overflow: visible;
   flex: 0 0 248px;
+}
+
+.outline-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+
+  // 视觉上只露一条细线，命中区域保持 10px
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 34px;
+    border-radius: 2px;
+    background: var(--border-strong);
+    transform: translateY(-50%);
+    transition: background 0.15s ease;
+  }
+
+  &--right {
+    left: -5px;
+
+    &::after {
+      left: 4px;
+    }
+  }
+
+  &--left {
+    right: -5px;
+
+    &::after {
+      right: 4px;
+    }
+  }
+
+  &:hover::after,
+  &.is-dragging::after {
+    background: var(--accent);
+  }
 }
 
 .outline-toc {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 8px 10px 14px;
-  font-size: 12.5px;
-
-  :deep(.toc-list) {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  :deep(.toc-list .toc-list) {
-    padding-left: 12px;
-  }
-
-  :deep(.toc-link) {
-    display: block;
-    overflow: hidden;
-    padding: 5px 8px;
-    border-radius: 6px;
-    color: var(--text-muted);
-    line-height: 1.45;
-    text-decoration: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    transition: background 0.15s ease, color 0.15s ease;
-  }
-
-  :deep(.toc-link:hover) {
-    background: var(--surface-muted);
-    color: var(--text);
-  }
-
-  :deep(.toc-link.is-active-link) {
-    background: #eaf1fe;
-    color: var(--accent-strong);
-    font-weight: 600;
-  }
+  overflow: hidden;
 }
 
 /* 底部状态栏 */

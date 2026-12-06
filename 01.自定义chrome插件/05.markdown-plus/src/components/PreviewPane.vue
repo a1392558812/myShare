@@ -123,13 +123,17 @@ defineProps<{
     text-decoration: underline;
   }
 
-  // markdown-it-anchor 生成的 GitHub 风格悬停锚点
+  // 自实现标题锚点：空的 <a>，'#' 由伪元素渲染，不污染标题文本
   :deep(.mdplus-anchor) {
     margin-left: 6px;
     color: var(--text-soft);
     font-size: 0.75em;
     text-decoration: none;
     opacity: 0;
+  }
+
+  :deep(.mdplus-anchor::after) {
+    content: '#';
   }
 
   :deep(h1:hover > .mdplus-anchor),

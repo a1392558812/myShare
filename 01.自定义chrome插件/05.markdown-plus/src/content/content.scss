@@ -92,19 +92,23 @@ body.mdplus-active {
   display: flex;
   flex-direction: column;
   flex: 0 0 236px;
+  /* 宽度由拖拽内联 flex-basis 控制，需纳入 padding/border 且允许收缩 */
+  box-sizing: border-box;
+  min-width: 0;
   height: calc(100vh - 180px);
-  overflow-y: auto;
+  min-height: 0;
+  overflow: visible;
   padding: 14px;
   border: 1px solid var(--mdplus-border);
   border-radius: 12px;
   background: #fff;
 }
 
-.mdplus-outline--hidden {
-  display: none;
-}
-
 .mdplus-outline__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 8px;
   font-size: 11.5px;
   font-weight: 700;
@@ -112,46 +116,74 @@ body.mdplus-active {
   color: var(--mdplus-text-soft);
 }
 
-// tocbot 渲染的目录结构（ul.toc-list > li > a.toc-link）
-.mdplus-toc {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+.mdplus-outline__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 
-  .toc-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+// 拖拽手柄：命中区域 10px，视觉只露一条细线
+.mdplus-outline__resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 34px;
+    border-radius: 2px;
+    background: #cfd5e2;
+    transform: translateY(-50%);
+    transition: background 0.15s ease;
   }
 
-  .toc-list .toc-list {
-    padding-left: 12px;
+  &--right {
+    left: -7px;
+
+    &::after {
+      left: 4px;
+    }
   }
 
-  .toc-link {
-    display: block;
-    overflow: hidden;
-    padding: 5px 8px;
-    border-radius: 6px;
-    color: #465061;
-    font-size: 12.5px;
-    line-height: 1.45;
-    text-decoration: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  &--left {
+    right: -7px;
+
+    &::after {
+      right: 4px;
+    }
   }
 
-  .toc-link:hover {
-    background: var(--mdplus-surface-muted);
-    color: #1f2937;
-  }
-
-  .toc-link.is-active-link {
-    background: #eaf1fe;
-    color: var(--mdplus-accent);
-    font-weight: 600;
+  &:hover::after,
+  &.is-dragging::after {
+    background: var(--mdplus-accent);
   }
 }
+
+.mdplus-outline__toggle {
+  padding: 1px 8px;
+  border: 1px solid var(--mdplus-border);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--mdplus-text-muted);
+  cursor: pointer;
+}
+
+.mdplus-outline__toggle:hover {
+  border-color: var(--mdplus-accent);
+  color: var(--mdplus-accent);
+}
+
+// 大纲目录与折叠交互由 OutlinePane 组件自带样式，这里只保留容器布局
 
 .mdplus-main {
   flex: 1 1 auto;
@@ -228,6 +260,10 @@ body.mdplus-active {
     font-size: 0.75em;
     text-decoration: none;
     opacity: 0;
+  }
+
+  .mdplus-anchor::after {
+    content: '#';
   }
 
   .mdplus-anchor:hover {

@@ -1,0 +1,25 @@
+{
+  "name": "grid-ruler",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Chrome 扩展：为网页添加栅格尺、四边刻度与可拖拽参考线",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build && vite build --config vite.content.config.ts",
+    "typecheck": "vue-tsc --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vue": "^3.5.45"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.7",
+    "@types/node": "^26.6.6",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "sass": "^1.108.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8",
+    "vue-tsc": "^3.3.14"
+  }
+}
