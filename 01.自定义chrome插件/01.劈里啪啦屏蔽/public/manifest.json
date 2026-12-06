@@ -30,7 +30,7 @@
       "128": "icons/icon128.png"
     }
   },
-  "options_page": "options.html",
+  "options_page": "manage.html",
   "background": {
     "service_worker": "background.js"
   }

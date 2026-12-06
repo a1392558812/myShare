@@ -20,6 +20,7 @@
 - [禁止] 单字符或缩写变量名、CSS 类名（`id`、`url`、`ref` 等公认缩写除外）；命名须明确表意。
 - [禁止] 将函数体压缩为单行；函数须保留完整结构（换行与花括号）。
 - [必须] 公共 API 必须有 JSDoc 注释；复杂逻辑加简洁行内注释，避免过度注释。
+- [必须] Vue 单文件组件（SFC）顶层标签顺序固定为 `<template>` → `<script>`（含 `<script setup>`）→ `<style>`。
  
 ## 运行与预览（关键）
 > 本仓库由宿主 **vue3-sfc-loader 在线解析 SFC 语法**，无 dev server，无构建步骤。Vue 由宿主在运行时注入，不写入 package.json。禁止通过安装框架依赖来启动 dev server。
@@ -69,6 +70,7 @@
 - [ ] TODO 逐项完成并更新状态。
 - [ ] 未用 CSS 媒体查询与移动端适配；预览地址符合规则；除 `node ./run-server` 外未自启服务器、未安装框架包。
 - [ ] 无单字符或缩写变量与类名；无单行函数；无多余中间变量；异步使用 `then` 链而非 `async` + `try...catch`；公共 API 含 JSDoc。
+- [ ] 新增 / 改动的 Vue SFC 顶层标签顺序为 `<template>` → `<script>` → `<style>`（无局部样式时可省略 style）。
 - [ ] 宿主兼容铁律达标：无间接导出、无 CJS / 动态 `import()` / 编译期宏、`<script setup>` 宿主可解析；范本 demo 另查：config 仅数据、core 不依赖 Vue/舞台层/DOM、数值集中 `constants.js`/`config/*` 无散落魔法数字。
 - [ ] 测试 / 探针产物归置正确：demo 探针在 `<demo>/.tmp/`、浏览器缓存在根 `.tmp/`、仓库根 `.tmp/` 之外无散落临时文件。
 - [ ] 本期未滥用全量回归；改动只重跑受影响的探针。
