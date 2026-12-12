@@ -1,259 +1,115 @@
 <template>
-  <div class="app-container">
-    <main class="main-content">
-      <section class="control-panel">
-        <div class="header-actions">
-          <h2>辅助线设置</h2>
-          <div class="add-layer-wrap">
-            <button class="add-layer-btn" @click="openDialog({ overlayStyle: { zIndex: 1000 } })">查看源码</button>
-          </div>
-        </div>
+  <app-container>
+    <layout-com :style="{ width: '400px' }" title="辅助线生成器" type="panel" :addLayerBtnList="[
+      { label: '查看源码', callback: () => { openDialog({ overlayStyle: { zIndex: 1000 } }); } }
+    ]">
+      <div>
+        <span>已有更成熟的第三方库实现该需求：</span>
+        <a href="https://github.com/gorkys/vue-draggable-resizable-gorkys"
+          target="_blank">vue-draggable-resizable-gorkys</a>
+      </div>
 
-        <div style="margin-bottom: 20px;">
-          <div>有更好第三方库实现了该需求</div>
-          链接：<a style="color: #0078d6;"
-            href="https://github.com/gorkys/vue-draggable-resizable-gorkys">vue-draggable-resizable-gorkys</a>
-        </div>
+      <control-item label="纵向单位 (xUnit):" inputType="range" v-model.number="xUnit" :label-value="`${xUnit}px`"
+        :slotProps="{ min: 5, max: 100, step: 5 }" />
+      <control-item label="横向单位 (yUnit):" inputType="range" v-model.number="yUnit" :label-value="`${yUnit}px`"
+        :slotProps="{ min: 5, max: 100, step: 5 }" />
+      <control-item label="吸附距离:" inputType="range" v-model.number="adsorptionDistance"
+        :label-value="`${adsorptionDistance}px`" :slotProps="{ min: 1, max: 100, step: 1 }" />
+      <control-item label="附近检测阈值:" inputType="number" v-model.number="nearbyThreshold"
+        :label-value="`${nearbyThreshold}px`" :slotProps="{ min: 1, max: 1000, step: 1 }" />
+      <control-item label="辅助线宽度:" inputType="range" v-model.number="lineWidth" :label-value="`${lineWidth}px`"
+        :slotProps="{ min: 0.5, max: 10, step: 0.5 }" />
 
-        <div class="control-group">
-          <div class="control-item">
-            <div class="control-label">
-              <span>纵向单位 (xUnit)</span>
-              <span class="value-display">{{ xUnit }}px</span>
-            </div>
-            <input type="range" v-model.number="xUnit" min="5" max="100" step="5" class="range-control">
-          </div>
+      <control-item v-for="colorOption in colorOptions" :key="colorOption.key" :label="`${colorOption.label}颜色:`"
+        :label-value="rgbaOf(colorOption.key)">
+        <input-com v-model="colorOption.color" type="color" />
+        <input-com v-model="colorOption.opacity" type="range" :min="0" :max="1" :step="0.01" />
+      </control-item>
 
-          <div class="control-item">
-            <div class="control-label">
-              <span>横向单位 ()</span>
-              <span class="value-display">{{ yUnit }}px</span>
-            </div>
-            <input type="range" v-model.number="yUnit" min="5" max="100" step="5" class="range-control">
-          </div>
+      <control-item label="启用普通辅助线:" inputType="checkbox" v-model="showGuide" />
+      <control-item label="启用特殊辅助线:" inputType="checkbox" v-model="showSpecialGuide" />
+      <control-item label="覆盖时显示辅助线:" inputType="checkbox" v-model="showOverlayGuide" />
 
-          <div class="control-item">
-            <div class="control-label">
-              <span>吸附距离</span>
-              <span class="value-display">{{ adsorptionDistance }}px</span>
-            </div>
-            <input type="range" v-model.number="adsorptionDistance" min="1" max="100" step="1" class="range-control">
-          </div>
-
-          <div class="control-item">
-            <div class="control-label">
-              <span>元素附近检测juli (nearbyThreshold)</span>
-              <span class="value-display">{{ nearbyThreshold }}px</span>
-            </div>
-            <input type="number" v-model.number="nearbyThreshold" min="1" max="1000" step="1" class="number-control">
-          </div>
-
-          <div class="control-item">
-            <div class="control-label">
-              <span>普通辅助线颜色</span>
-              <span class="value-display">{{ hexToRgba(lineColor.color, lineColor.opacity) }}</span>
-            </div>
-            <div class="color-controls">
-              <input type="color" v-model="lineColor.color" class="color-picker">
-              <span style="flex-shrink: 0; width: 7em;">透明度：({{ lineColor.opacity }})</span>
-              <input type="range" v-model.number="lineColor.opacity" :min="0" :max="1" step="0.01"
-                class="range-control">
-            </div>
-          </div>
-
-          <div class="control-item">
-            <div class="control-label">
-              <span>普通辅助线寄货颜色</span>
-              <span class="value-display">{{ hexToRgba(activeLineColor.color, activeLineColor.opacity) }}</span>
-            </div>
-            <div class="color-controls">
-              <input type="color" v-model="activeLineColor.color" class="color-picker">
-              <span style="flex-shrink: 0; width: 7em;">透明度：({{ activeLineColor.opacity }})</span>
-              <input type="range" v-model.number="activeLineColor.opacity" :min="0" :max="1" step="0.01"
-                class="range-control">
-            </div>
-          </div>
-
-          <div class="control-item">
-            <div class="control-label">
-              <span>特殊四边辅助线颜色</span>
-              <span class="value-display">{{ hexToRgba(specialBorderLineColor.color, specialBorderLineColor.opacity)
-              }}</span>
-            </div>
-            <div class="color-controls">
-              <input type="color" v-model="specialBorderLineColor.color" class="color-picker">
-              <span style="flex-shrink: 0; width: 7em;">透明度：({{ specialBorderLineColor.opacity }})</span>
-              <input type="range" v-model.number="specialBorderLineColor.opacity" :min="0" :max="1" step="0.01"
-                class="range-control">
-            </div>
-          </div>
-
-          <div class="control-item">
-            <div class="control-label">
-              <span>特殊中心辅助线颜色</span>
-              <span class="value-display">{{ hexToRgba(specialCenterLineColor.color, specialCenterLineColor.opacity)
-              }}</span>
-            </div>
-            <div class="color-controls">
-              <input type="color" v-model="specialCenterLineColor.color" class="color-picker">
-              <span style="flex-shrink: 0; width: 7em;">透明度：({{ specialCenterLineColor.opacity }})</span>
-              <input type="range" v-model.number="specialCenterLineColor.opacity" :min="0" :max="1" step="0.01"
-                class="range-control">
-            </div>
-          </div>
-
-          <div class="control-item">
-            <div class="control-label">
-              <span>是否启用普通辅助线功能</span>
-              <span class="value-display">{{ showGuide }}</span>
-            </div>
-            <div class="button-group">
-              <div class="button-item">
-                <button type="button" class="add-button" @click="showGuide = !showGuide">切换showGuide-({{ showGuide
-                }})</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="control-item">
-            <div class="control-label">
-              <span>是否启用特殊辅助线功能</span>
-              <span class="value-display">{{ showSpecialGuide }}</span>
-            </div>
-            <div class="button-group">
-              <div class="button-item">
-                <button type="button" class="add-button"
-                  @click="showSpecialGuide = !showSpecialGuide">切换showSpecialGuide-({{ showSpecialGuide
-                  }})</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="control-item">
-            <div class="control-label">
-              <span>是否在发生覆盖时显示辅助线</span>
-              <span class="value-display">{{ showOverlayGuide }}</span>
-            </div>
-            <div class="button-group">
-              <div class="button-item">
-                <button type="button" class="add-button"
-                  @click="showOverlayGuide = !showOverlayGuide">切换showOverlayGuide-({{ showOverlayGuide
-                  }})</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="control-item">
-            <div class="control-label">
-              <span>test拖拽组件</span>
-            </div>
-            <div class="control-label">
-              <span>可拖拽添加，也可点击添加</span>
-            </div>
-            <div class="color-controls">
-              <div class="button-group">
-                <div class="button-item" v-for="(item, index) in componentList" :key="index">
-                  <button type="button" :draggable="true" style="display: block; border: 1px solid #ccc;"
-                    class="add-button" @click="addSlotItem({
-                      name: item.name,
-                      initialPosition: {
-                        x: item.position.x,
-                        y: item.position.y
-                      }
-                    })" @dragstart="handleButtonDragStart($event, item)">
-                    <div>组件名：{{ item.name }}</div>
-                    <div style="font-size: 12px;">点击添加时的初始位置（拖拽时按鼠标位置定位）：</div>
-                    <div style="display: flex; align-items: center; justify-content: space-around; gap: 0.5em;">
-                      <div>
-                        <span style="margin: 0.5em;">x:</span>
-                        <input style="width: auto;" class="number-control" :draggable="false" type="number" min="0"
-                          max="9999" :value="item.position.x" @input="(e) => { computedInitialPosition(e, 'x', index) }"
-                          @dragstart.stop.prevent="() => { }" @click.stop.prevent="() => { }" />
-                      </div>
-                      <div>
-                        <span style="margin: 0.5em;">y:</span>
-                        <input style="width: auto;" class="number-control" :draggable="false" type="number" min="0"
-                          max="9999" :value="item.position.y" @input="(e) => { computedInitialPosition(e, 'y', index) }"
-                          @dragstart.stop.prevent="() => { }" @click.stop.prevent="() => { }" />
-                      </div>
-                    </div>
-                  </button>
+      <control-item label="拖拽组件（点击添加 / 拖入画布）:">
+        <div>
+          <div style="padding: 10px; border: 1px solid #ccc; margin-bottom: 10px; border-radius: 8px;"
+            v-for="(componentItem, componentIndex) in componentList" :key="componentItem.name" :draggable="true"
+            @dragstart="handleButtonDragStart($event, componentItem)">
+            <div>组件类型：{{ componentItem.name }}</div>
+            <div>初始位置（拖拽时按鼠标位置定位）</div>
+            <div>
+              <div style="display: flex; align-items: center; gap: 5px;">
+                <div style="display: flex; align-items: center; gap: 5px;" v-for="axis in ['x', 'y']" :key="axis">
+                  <div>{{ axis }}</div>
+                  <input-com style="width: 100px;" type="number" :modelValue="componentItem.position[axis]"
+                    @update:model-value="(val) => updateInitialPosition(val, axis, componentIndex)" />
                 </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="control-item">
-            <div class="control-label">
-              <span>辅助线宽度</span>
-              <span class="value-display">{{ lineWidth }}px</span>
-            </div>
-            <input type="range" v-model.number="lineWidth" min="0.5" max="10" step="0.5" class="range-control">
-          </div>
-
-          <div class="control-item">
-            <div class="control-label">
-              <span>slotList设置</span>
-              <span class="value-display">当前组件个数：{{ slotList.length }}</span>
-            </div>
-            <div class="slot-controls">
-              <div class="slot-item" v-for="(item, index) in slotList" :key="index">
-                <div>
-                  <span class="slot-id">id:</span>
-                  <span class="slot-value">{{ item.id }}</span>
-                </div>
-                <div class="z-index-control">
-                  <span>z-index:</span>
-                  <input style="width: auto; flex: 1;" type="number" v-model.number="item.zIndex" min="1" max="9999"
-                    step="1" class="number-control">
-                  <span>/</span>
-                  <button style="width: auto" type="button" class="add-button"
-                    @click="removeSlotItem(index)">删除该组件</button>
-                </div>
+                <custom-btn-com style="width: 4em" @click="addSlotItem({
+                  name: componentItem.name,
+                  initialPosition: { x: componentItem.position.x, y: componentItem.position.y }
+                })">添加</custom-btn-com>
               </div>
             </div>
           </div>
         </div>
+      </control-item>
 
-        <div class="status-info">
-          <h3>操作状态</h3>
-          <div class="status-item">
-            <span>最后移动位置：</span>
-            <span class="status-value">({{ lastPosition.x }}, {{ lastPosition.y }})</span>
-          </div>
-          <div class="status-item">
-            <span>吸附位置：</span>
-            <span class="status-value">({{ lastAdsorption.x }}, {{ lastAdsorption.y }})</span>
+      <control-item label="插槽项管理:" :label-value="`当前 ${slotList.length} 个`">
+        <div>
+          <div v-for="(slotItem, slotIndex) in slotList" :key="slotItem.id"
+            style="margin-bottom: 10px; padding: 10px; border: 1px solid #ccc; border-radius: 8px;">
+            <div>id: {{ slotItem.id }}</div>
+            <div style="display: flex; align-items: center; gap: 5px;">
+              <div>z-index:</div>
+              <input-com v-model="slotItem.zIndex" type="number" :min="1" :max="9999" />
+              <custom-btn-com @click="removeSlotItem(slotIndex)">删除</custom-btn-com>
+            </div>
           </div>
         </div>
-      </section>
+      </control-item>
 
-      <section class="preview-panel">
-        <h3>预览区域</h3>
-        <div class="preview-container">
-          <AuxiliaryLine :x-unit="xUnit" :slotItems="slotList" :y-unit="yUnit" :showSpecialGuide="showSpecialGuide"
-            :line-color="hexToRgba(lineColor.color, lineColor.opacity)"
-            :activeLineColor="hexToRgba(activeLineColor.color, activeLineColor.opacity)"
-            :specialBorderLineColor="hexToRgba(specialBorderLineColor.color, specialBorderLineColor.opacity)"
-            :specialCenterLineColor="hexToRgba(specialCenterLineColor.color, specialCenterLineColor.opacity)"
-            :showGuide="showGuide" :show-overlay-guide="showOverlayGuide" :line-width="lineWidth"
-            :nearby-threshold="nearbyThreshold" :adsorption-distance="adsorptionDistance" @dragStart="dragStart"
-            @dragMove="dragMove" @dragEnd="dragEnd" @add-slot-item="handleItemDropped"
-            @nearby-slot-detected="handleNearbySlotDetected" @slot-overlapped="handleSlotOverlapped">
-            <template v-for="(slotItem, index) in slotList" :key="index" #[`${slotItem.name}-${index}`]="{ elementId }">
+      <div>最后移动位置: {{ lastPosition.x }} {{ lastPosition.y }}</div>
+      <div>吸附位置: {{ lastAdsorption.x }} {{ lastAdsorption.y }}</div>
+    </layout-com>
+
+    <layout-com title="预览" type="preview">
+      <template #preview>
+        <div style="position: relative; height: 560px;">
+          <AuxiliaryLine :x-unit="xUnit" :slot-items="slotList" :y-unit="yUnit" :show-special-guide="showSpecialGuide"
+            :line-color="rgbaOf('lineColor')" :active-line-color="rgbaOf('activeLineColor')"
+            :special-border-line-color="rgbaOf('specialBorderLineColor')"
+            :special-center-line-color="rgbaOf('specialCenterLineColor')" :show-guide="showGuide"
+            :show-overlay-guide="showOverlayGuide" :line-width="lineWidth" :nearby-threshold="nearbyThreshold"
+            :adsorption-distance="adsorptionDistance" @dragStart="onDragStart" @dragMove="onDragMove"
+            @dragEnd="onDragEnd" @add-slot-item="handleItemDropped" @nearbySlotDetected="handleNearbySlotDetected"
+            @slotOverlapped="handleSlotOverlapped">
+            <template v-for="(slotItem, slotIndex) in slotList" :key="slotItem.id"
+              #[`${slotItem.name}-${slotIndex}`]="{ elementId }">
               <component :is="slotItem.name" :elementId="elementId"></component>
             </template>
           </AuxiliaryLine>
         </div>
-      </section>
-    </main>
-  </div>
+      </template>
+
+      <template #code>
+        <code-copy-content :code="exampleCode" title="使用示例" />
+      </template>
+    </layout-com>
+  </app-container>
 </template>
 
-<script setup lang="jsx">
-import { ref, nextTick } from 'vue';
+<script setup>
+import { ref, reactive, computed } from 'vue';
 import AuxiliaryLine from './components/index.vue';
-import { toastFun } from '../components/toast/index.js'
+import { toastFun } from '../components/toast/index.js';
+import {
+  inputCom,
+  customBtnCom,
+  controlItem,
+  codeCopyContent,
+  layoutCom,
+  appContainer,
+} from '../components/form-control/index.vue';
 import baseConfig from '../static/hooks/extends.js';
 import { slotCom1, slotCom2, slotCom3, slotCom4 } from './components/test.js';
 
@@ -270,6 +126,7 @@ defineOptions({
   }
 })
 
+/** toast 内容区样式：长文本自动换行并居中 */
 const toastContentStyle = {
   overflow: 'auto',
   whiteSpace: 'normal',
@@ -279,53 +136,34 @@ const toastContentStyle = {
   wordBreak: 'break-all',
 }
 
+/** 将 HEX 颜色与透明度转换为 RGBA 字符串 */
 const hexToRgba = (hexColor, alpha = 1) => {
   const hexRegex = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-  const match = hexColor.match(hexRegex);
-  if (!match) {
-    throw new Error('无效的 hex 颜色格式，请使用 3位或6位十六进制');
+  const hexMatch = hexColor.match(hexRegex);
+  if (!hexMatch) {
+    throw new Error('无效的 hex 颜色格式，请使用 3 位或 6 位十六进制');
   }
-  let hex = match[1].toLowerCase();
-  if (hex.length === 3) {
-    hex = hex.split('').map(char => char + char).join('');
-  }
-  let r = parseInt(hex.substring(0, 2), 16);
-  r = r > 255 ? 255 : r;
-  r = r < 0 ? 0 : r;
+  const fullHex = hexMatch[1].length === 3
+    ? hexMatch[1].split('').map((character) => character + character).join('')
+    : hexMatch[1].toLowerCase();
+  const red = parseInt(fullHex.slice(0, 2), 16);
+  const green = parseInt(fullHex.slice(2, 4), 16);
+  const blue = parseInt(fullHex.slice(4, 6), 16);
+  const clampedAlpha = Math.min(Math.max(alpha, 0), 1);
+  return `rgba(${red}, ${green}, ${blue}, ${clampedAlpha})`;
+}
 
-  let g = parseInt(hex.substring(2, 4), 16);
-  g = g > 255 ? 255 : g;
-  g = g < 0 ? 0 : g;
-
-  let b = parseInt(hex.substring(4, 6), 16);
-  b = b > 255 ? 255 : b;
-  b = b < 0 ? 0 : b;
-
-  alpha = alpha > 1 ? 1 : alpha;
-  alpha = alpha < 0 ? 0 : alpha;
-
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+/** 生成符合 RFC 4122 v4 格式的唯一标识 */
+const generateUuid = () => {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (placeholder) => {
+    const randomDigit = Math.random() * 16 | 0;
+    const variantDigit = placeholder === 'x' ? randomDigit : (randomDigit & 0x3 | 0x8);
+    return variantDigit.toString(16);
+  });
 }
 
 const xUnit = ref(20);
 const yUnit = ref(20);
-
-const lineColor = ref({
-  color: '#c8c8c8',
-  opacity: 0.8
-});
-const activeLineColor = ref({
-  color: '#4F46E5',
-  opacity: 0.8
-});
-const specialBorderLineColor = ref({
-  color: '#f4a3b0',
-  opacity: 0.8
-});
-const specialCenterLineColor = ref({
-  color: '#a3f4b0',
-  opacity: 0.8
-});
 const lineWidth = ref(1);
 const showOverlayGuide = ref(true);
 const showGuide = ref(true);
@@ -335,65 +173,81 @@ const adsorptionDistance = ref(5);
 const lastPosition = ref({ x: 0, y: 0 });
 const lastAdsorption = ref({ x: 0, y: 0 });
 
-const uuid = () => {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-    var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
-    return v.toString(16);
-  });
+/** 四组辅助线配色：key 与 AuxiliaryLine 的颜色 prop 一一对应 */
+const colorOptions = reactive([
+  { key: 'lineColor', label: '普通辅助线', color: '#c8c8c8', opacity: 0.8 },
+  { key: 'activeLineColor', label: '普通辅助线激活', color: '#4F46E5', opacity: 0.8 },
+  { key: 'specialBorderLineColor', label: '特殊四边辅助线', color: '#f4a3b0', opacity: 0.8 },
+  { key: 'specialCenterLineColor', label: '特殊中心辅助线', color: '#a3f4b0', opacity: 0.8 },
+]);
+
+/** 按配置键取当前颜色的 RGBA 字符串 */
+const rgbaOf = (configKey) => {
+  const colorOption = colorOptions.find((option) => option.key === configKey);
+  return hexToRgba(colorOption.color, colorOption.opacity);
 }
+
+/** 可拖拽添加的组件清单，position 为点击添加时的初始坐标 */
 const componentList = ref([
   { name: 'slotCom1', position: { x: 0, y: 0 } },
   { name: 'slotCom2', position: { x: 0, y: 0 } },
   { name: 'slotCom3', position: { x: 0, y: 0 } },
   { name: 'slotCom4', position: { x: 0, y: 0 } },
-])
-const slotList = ref([
-  { name: 'slotCom1', id: uuid(), initialPosition: { x: 0, y: 0 }, zIndex: 1 },
 ]);
 
+/** 画布上已添加的插槽项 */
+const slotList = ref([
+  { name: 'slotCom1', id: generateUuid(), initialPosition: { x: 0, y: 0 }, zIndex: 1 },
+]);
 
-const computedInitialPosition = (e, key, index) => {
-  let val = Number(e.target.value)
-  console.log('e', e, e.target.value, val);
-  if (val <= 0) {
-    val = 0
-  } else if (x > 9999) {
-    val = 9999
-  }
-  nextTick(() => {
-    e.target.value = val;
-    componentList.value[index].position[key] = val;
-  })
+/** 限制并写回拖拽组件的初始坐标 */
+const updateInitialPosition = (val, axis, componentIndex) => {
+  const inputValue = Number(val);
+  const clampedValue = Math.min(Math.max(Number.isNaN(inputValue) ? 0 : inputValue, 0), 9999);
+  componentList.value[componentIndex].position[axis] = clampedValue;
 }
-const addSlotItem = (row) => {
-  const newItem = {
-    name: row.name,
-    id: uuid(),
-    initialPosition: row.initialPosition,
-    zIndex: row.zIndex || 1
+
+/** 阻止组件按钮内输入框的事件冒泡到外层按钮 */
+const stopInputPropagation = (event) => {
+  event.stopPropagation();
+  event.preventDefault();
+}
+
+/** 向画布追加一个插槽项并提示 */
+const addSlotItem = (slotConfig) => {
+  const newSlotItem = {
+    name: slotConfig.name,
+    id: generateUuid(),
+    initialPosition: slotConfig.initialPosition,
+    zIndex: slotConfig.zIndex || 1,
   }
-  slotList.value.push(newItem);
+  slotList.value.push(newSlotItem);
   toastFun.open({
-    message: `新项已添加到画布:${JSON.stringify(newItem)}`,
+    message: `新项已添加到画布:${JSON.stringify(newSlotItem)}`,
     contentStyle: toastContentStyle
   });
 }
-const removeSlotItem = (index) => {
-  slotList.value.splice(index, 1);
+
+/** 删除指定下标的插槽项并提示 */
+const removeSlotItem = (slotIndex) => {
+  slotList.value.splice(slotIndex, 1);
   toastFun.open({
-    message: `已删除索引为 ${index} 的插槽项`,
+    message: `已删除索引为 ${slotIndex} 的插槽项`,
     contentStyle: toastContentStyle
   });
 }
-const handleButtonDragStart = (event, row) => {
+
+/** 拖拽组件按钮时写入拖拽数据 */
+const handleButtonDragStart = (event, componentItem) => {
   event.dataTransfer.setData('text/plain', JSON.stringify({
-    name: row.name,
+    name: componentItem.name,
     type: 'slotItem'
   }));
   event.dataTransfer.effectAllowed = 'copy';
 }
+
+/** 处理从画布投放进入的组件 */
 const handleItemDropped = (droppedData) => {
-  console.log('droppedData', droppedData);
   if (droppedData.type === 'slotItem') {
     addSlotItem({
       name: droppedData.name,
@@ -401,13 +255,17 @@ const handleItemDropped = (droppedData) => {
     });
   }
 }
-const dragStart = (event) => {
+
+/** 拖拽开始提示 */
+const onDragStart = (event) => {
   toastFun.open({
     message: `鼠标按下:${JSON.stringify(event)}`,
     contentStyle: toastContentStyle
   });
 }
-const dragMove = (event) => {
+
+/** 拖拽移动提示并记录位置 */
+const onDragMove = (event) => {
   lastPosition.value = { x: event.x, y: event.y };
   lastAdsorption.value = { x: event.adsorptionX || 0, y: event.adsorptionY || 0 };
   toastFun.open({
@@ -415,7 +273,9 @@ const dragMove = (event) => {
     contentStyle: toastContentStyle
   });
 }
-const dragEnd = (event) => {
+
+/** 拖拽结束提示并记录位置 */
+const onDragEnd = (event) => {
   lastPosition.value = { x: event.x, y: event.y };
   lastAdsorption.value = { x: event.adsorptionX || 0, y: event.adsorptionY || 0 };
   toastFun.open({
@@ -423,304 +283,43 @@ const dragEnd = (event) => {
     contentStyle: toastContentStyle
   });
 }
+
+/** 检测到附近插槽时提示 */
 const handleNearbySlotDetected = (event) => {
   toastFun.open({
     message: `检测到附近插槽:${JSON.stringify(event)}`,
     contentStyle: toastContentStyle
   });
 }
+
+/** 插槽重叠时提示 */
 const handleSlotOverlapped = (event) => {
   toastFun.open({
-    message: `插槽重叠力:${JSON.stringify(event)}`,
+    message: `插槽重叠:${JSON.stringify(event)}`,
     contentStyle: toastContentStyle
   });
 }
+
+/** 生成 AuxiliaryLine 的使用示例代码 */
+const exampleCode = computed(() => {
+  return `<AuxiliaryLine
+  :x-unit="${xUnit.value}"
+  :y-unit="${yUnit.value}"
+  :slot-items="slotList"
+  :line-color="'${rgbaOf('lineColor')}'"
+  :active-line-color="'${rgbaOf('activeLineColor')}'"
+  :special-border-line-color="'${rgbaOf('specialBorderLineColor')}'"
+  :special-center-line-color="'${rgbaOf('specialCenterLineColor')}'"
+  :line-width="${lineWidth.value}"
+  :adsorption-distance="${adsorptionDistance.value}"
+  :nearby-threshold="${nearbyThreshold.value}"
+  :show-guide="${showGuide.value}"
+  :show-special-guide="${showSpecialGuide.value}"
+  :show-overlay-guide="${showOverlayGuide.value}"
+  @dragStart="onDragStart" @dragMove="onDragMove" @dragEnd="onDragEnd">
+  <template v-for="(slotItem, index) in slotList" #[slotItem.name + '-' + index]="{ elementId }">
+    <component :is="slotItem.name" :elementId="elementId" />
+  </template>
+</AuxiliaryLine>`
+})
 </script>
-
-<style lang="scss" scoped>
-@use './async-demo/static/scss/theme.scss';
-
-.app-container {
-  padding: $spacing-md;
-  background-color: $light-gray;
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-md;
-
-  .main-content {
-    width: calc(100vw - $spacing-md * 2);
-    height: calc(100vh - $spacing-md * 2);
-    display: flex;
-    gap: $spacing-lg;
-
-    .control-panel {
-      @include control-shared;
-      width: 320px;
-      flex-shrink: 0;
-      overflow: auto;
-      padding: $spacing-md;
-      box-shadow: $shadow-light;
-      background-color: white;
-      border-radius: $border-radius;
-      height: calc(100% - $spacing-md * 2);
-
-      .header-actions {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: $spacing-md;
-
-        h2 {
-          color: $dark-gray;
-          margin: 0;
-          font-size: 20px;
-          font-weight: 600;
-        }
-
-        .add-layer-wrap {
-          display: flex;
-          gap: $spacing-md;
-          align-items: center;
-          justify-content: center;
-
-          .add-layer-btn {
-            @include button-shared;
-            background-color: $primary-color;
-            color: white;
-            gap: $spacing-xs;
-
-            &:hover {
-              background-color: darken($primary-color, 10%);
-            }
-          }
-        }
-      }
-
-      .control-group {
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-md;
-        margin-bottom: $spacing-lg;
-
-        .control-item {
-          .control-label {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: $spacing-xs;
-            font-size: 14px;
-            color: $secondary-color;
-
-            .value-display {
-              flex-shrink: 0;
-              color: $primary-color;
-              font-family: monospace;
-              font-size: 12px;
-            }
-          }
-
-          .number-control {
-            width: calc(100% - $spacing-sm * 2);
-            padding: $spacing-xs $spacing-sm;
-            border: 1px solid $medium-gray;
-            border-radius: $border-radius;
-            font-size: 14px;
-
-            &:focus {
-              outline: none;
-              border-color: $primary-color;
-            }
-          }
-
-          .range-control {
-            width: 100%;
-            height: 6px;
-            border-radius: 3px;
-            background: $medium-gray;
-            outline: none;
-            appearance: none;
-
-            &::-webkit-slider-thumb {
-              appearance: none;
-              width: 18px;
-              height: 18px;
-              border-radius: 50%;
-              background: $primary-color;
-              cursor: pointer;
-              box-shadow: $shadow-light;
-            }
-
-            &::-moz-range-thumb {
-              width: 18px;
-              height: 18px;
-              border-radius: 50%;
-              background: $primary-color;
-              cursor: pointer;
-              border: none;
-              box-shadow: $shadow-light;
-            }
-          }
-
-          .color-controls {
-            display: flex;
-            gap: $spacing-sm;
-            align-items: center;
-
-            .color-picker {
-              flex-shrink: 0;
-              width: 40px;
-              height: 40px;
-              border: 1px solid $medium-gray;
-              border-radius: $border-radius;
-              cursor: pointer;
-            }
-
-            .color-input {
-              flex: 1;
-              padding: $spacing-xs $spacing-sm;
-              border: 1px solid $medium-gray;
-              border-radius: $border-radius;
-              font-size: 14px;
-            }
-          }
-
-          .button-group {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: flex-start;
-            flex-direction: column;
-            gap: $spacing-sm;
-
-            .button-item {
-              width: 100%;
-              display: flex;
-              align-items: center;
-              justify-content: flex-start;
-              gap: $spacing-sm;
-            }
-          }
-
-          .add-button {
-            width: 100%;
-            @include button-shared;
-            position: relative;
-            background-color: $light-gray;
-            color: $dark-gray;
-
-            &:hover {
-              background-color: $medium-gray;
-            }
-          }
-
-          .slot-controls {
-            display: flex;
-            flex-direction: column;
-            gap: $spacing-sm;
-
-            .slot-item {
-              display: flex;
-              flex-direction: column;
-              gap: $spacing-xs;
-
-              .z-index-control {
-                display: flex;
-                flex-direction: row;
-                align-items: center;
-                gap: $spacing-sm;
-              }
-
-              .slot-id {
-                font-size: 14px;
-                font-weight: 500;
-                margin-right: $spacing-sm;
-              }
-
-              .slot-value {
-                font-size: 12px;
-                font-weight: 400;
-              }
-            }
-          }
-        }
-      }
-
-      .status-info {
-        margin-top: $spacing-lg;
-        padding-top: $spacing-lg;
-        border-top: 1px solid $light-gray;
-
-        h3 {
-          margin: 0 0 $spacing-md 0;
-          font-size: 16px;
-          color: $dark-gray;
-        }
-
-        .status-item {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: $spacing-xs 0;
-          font-size: 14px;
-          color: $secondary-color;
-
-          .status-value {
-            color: $primary-color;
-            font-weight: 600;
-          }
-        }
-      }
-    }
-
-    .preview-panel {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: $spacing-md;
-
-      h3 {
-        margin: 0;
-        color: $dark-gray;
-        font-size: 20px;
-        font-weight: 600;
-      }
-
-      .preview-container {
-        flex: 1;
-        padding: $spacing-lg;
-        background-color: white;
-        border-radius: $border-radius;
-        box-shadow: $shadow-light;
-
-        :deep(.demo-content) {
-          .demo-box {
-            user-select: none;
-            width: calc(100% - $spacing-lg * 2 - 2px * 2);
-            height: calc(100% - $spacing-lg * 2 - 2px * 2);
-            background-color: white;
-            border: 2px solid rgba(19, 80, 129, 0.8);
-            border-radius: $border-radius;
-            padding: $spacing-lg;
-            text-align: center;
-            box-shadow: $shadow-medium;
-            overflow: auto;
-
-            p {
-              margin: $spacing-xs 0;
-              color: $secondary-color;
-              font-size: 13px;
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-@mixin control-shared {
-  & {
-    background-color: white;
-    border-radius: $border-radius;
-  }
-}
-</style>

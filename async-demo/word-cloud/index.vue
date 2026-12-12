@@ -1,6 +1,6 @@
 <template>
   <div class="word-cloud-container">
-    <div class="cloud-info">
+    <div>
       <p>拖动鼠标旋转球体，</p>
       <p>滑动滚轮词y云球缩放</p>
       <p>点击单词放大查看</p>
@@ -12,16 +12,18 @@
     </div>
 
     <div class="cloud-controls">
-      <button class="control-btn" @click="openDialog">查看源码</button>
-      <button class="control-btn" @click="regenerateCloud">重新生成词云</button>
-      <button class="control-btn" @click="isAutoRotating = !isAutoRotating">
+      <button @click="openDialog">查看源码</button>
+      <button @click="regenerateCloud">重新生成词云</button>
+      <button @click="isAutoRotating = !isAutoRotating">
         切换旋转isAutoRotating：{{ isAutoRotating }}
       </button>
-      <button class="control-btn" @click="resetView">重置视角</button>
-      <button class="control-btn" @click="addNewWords">
-        <input class="control-btn-input" type="text" v-model="newWordText" placeholder="输入新词" />
-        <span>添加新词</span>
-      </button>
+      <button @click="resetView">重置视角</button>
+      <div class="cloud-controls">
+        <input type="text" v-model="newWordText" placeholder="输入新词" />
+        <button @click="addNewWords">
+          确定添加新词
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -109,109 +111,30 @@ const onCurrentWordClick = (word) => {
 </script>
 
 <style scoped lang="scss">
-@use './async-demo/static/scss/theme.scss';
-
-.cloud-info {
-  text-align: center;
-  color: $secondary-color;
-  font-size: 14px;
-  max-width: 600px;
-  margin-bottom: $spacing-lg;
-}
-
 .word-cloud-container {
-  min-height: calc(100vh - 2 * $spacing-lg);
-  background: linear-gradient(135deg, $light-gray 0%, #eef2ff 100%);
-  padding: $spacing-lg;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-}
+  gap: 10px;
 
-.word-cloud-wrapper {
-  width: 100%;
-  max-width: 1000px;
-  height: 70vh;
-  min-height: 500px;
-  background: white;
-  border-radius: $border-radius;
-  box-shadow: $shadow-medium;
-  overflow: hidden;
-  position: relative;
-  margin-bottom: $spacing-lg;
-  border: 1px solid $medium-gray;
-  transition: box-shadow $transition-speed ease;
-
-  &:hover {
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+  .word-cloud-wrapper {
+    width: 100%;
+    max-width: 1000px;
+    height: 70vh;
+    min-height: 500px;
+    background: white;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid #000;
   }
 }
 
 .cloud-controls {
   display: flex;
-  gap: $spacing-md;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  margin-bottom: $spacing-md;
-}
-
-.control-btn {
-  padding: $spacing-sm $spacing-md;
-  background-color: $primary-color;
-  color: white;
-  border: none;
-  border-radius: $border-radius;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 500;
-  transition: all $transition-speed ease;
-  box-shadow: $shadow-light;
-
-  .control-btn-input {
-    padding: $spacing-sm;
-    border: none;
-    outline: none;
-    margin-right: $spacing-md;
-
-    &:focus {
-      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.5);
-    }
-  }
-
-  &:hover {
-    background-color: darken($primary-color, 10%);
-    box-shadow: $shadow-medium;
-    transform: translateY(-2px);
-  }
-
-  &:active {
-    transform: translateY(0);
-  }
-
-  &:nth-child(2) {
-    background-color: #10b981;
-
-    &:hover {
-      background-color: darken(#10b981, 10%);
-    }
-  }
-
-  &:nth-child(3) {
-    background-color: #f59e0b;
-
-    &:hover {
-      background-color: darken(#f59e0b, 10%);
-    }
-  }
-
-  &:nth-child(4) {
-    background-color: #8b5cf6;
-
-    &:hover {
-      background-color: darken(#8b5cf6, 10%);
-    }
-  }
+  gap: 5px;
 }
 </style>

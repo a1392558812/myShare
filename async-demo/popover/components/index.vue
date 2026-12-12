@@ -13,7 +13,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, watch, onMounted, onBeforeUnmount, nextTick, computed, defineExpose } from 'vue'
+import { ref, reactive, watch, onMounted, onBeforeUnmount, nextTick, computed } from 'vue'
 import tipsBubble from '../../tips-bubble-generator/components/index.vue'
 
 const emit = defineEmits(['occluded', 'insufficient-space', 'visible'])
@@ -61,9 +61,11 @@ const hoverCloseTimer = ref(null)
 const currentPlacement = ref(props.placement)
 const coords = reactive({ x: 0, y: 0, w: 0, h: 0 })
 
-let scrollContainerEl = null // 滚动d容器
+let scrollContainerEl = null // 滚动容器
 
-const margin = computed(() => props.tipsBubbleArrowSize)
+const margin = computed(() => {
+  return props.tipsBubbleArrowSize
+})
 
 const contentStyle = computed(() => {
   const base = {
@@ -115,7 +117,9 @@ const getScrollContainer = (el) => {
     const overflowX = style.overflowX
     const overflowY = style.overflowY
     const isScrollable = (overflowX === 'auto' || overflowX === 'scroll' || overflowY === 'auto' || overflowY === 'scroll')
-    if (isScrollable) return node
+    if (isScrollable) {
+      return node
+    }
     node = node.parentElement
   }
   return null
@@ -127,7 +131,9 @@ const measureAndPlace = () => {
 
   const triggerEl = triggerRef.value
   const popEl = popoverRef.value
-  if (!triggerEl) return
+  if (!triggerEl) {
+    return
+  }
 
   const rect = triggerEl.getBoundingClientRect()
   const vw = window.innerWidth
@@ -150,7 +156,7 @@ const measureAndPlace = () => {
   const pw = Math.ceil(popRect.width)
   const ph = Math.ceil(popRect.height)
 
-  coords.w = pw;
+  coords.w = pw
   coords.h = ph
 
   // 使用绝对偏移参与空间检测,保证翻转方向都预留足够分离轴空间
@@ -333,7 +339,9 @@ const measureAndPlace = () => {
 // 触发器可见性/遮挡状态检测并发出事件
 const checkTriggerOcclusion = () => {
   const triggerEl = triggerRef.value
-  if (!triggerEl) return
+  if (!triggerEl) {
+    return
+  }
 
   const rect = triggerEl.getBoundingClientRect()
   const vw = window.innerWidth
@@ -367,8 +375,9 @@ const checkTriggerOcclusion = () => {
   if (ratio <= 0) {
     status = 'fully-occluded'
     close()
+  } else if (ratio >= 1) {
+    status = 'fully-visible'
   }
-  else if (ratio >= 1) status = 'fully-visible'
 
   /**
    * 触发元素遮挡状态变化时触发
@@ -460,18 +469,21 @@ const onPopoverLeave = () => {
   }
 }
 
-// 重新计算位置
+/** 重新计算弹出层位置（仅在打开或测量中生效） */
 const reposition = () => {
   if (isOpen.value || isMeasuring.value) {
     nextTick(measureAndPlace)
   }
 }
 
+/** 打开弹出层并触发首次定位 */
 const open = () => {
   isOpen.value = true
   isMeasuring.value = true
   reposition()
 }
+
+/** 关闭弹出层 */
 const close = () => {
   isOpen.value = false
 }
@@ -502,19 +514,21 @@ onBeforeUnmount(() => {
   }
 })
 
-watch(() => [
-  props.placement,
-  props.flip,
-  props.customContentStyle,
-  props.customTipsBubbleOffset,
-  props.tipsBubbleArrowSize,
-  props.tipsBubbleBorderWidth,
-  props.tipsBubblePadding,
-  props.customTipsBubbleStyle,
-  props.customPopoverTriggerStyle,
-],
+watch(
   () => {
-    console.log('watch')
+    return [
+      props.placement,
+      props.flip,
+      props.customContentStyle,
+      props.customTipsBubbleOffset,
+      props.tipsBubbleArrowSize,
+      props.tipsBubbleBorderWidth,
+      props.tipsBubblePadding,
+      props.customTipsBubbleStyle,
+      props.customPopoverTriggerStyle,
+    ]
+  },
+  () => {
     reposition()
   }
 )

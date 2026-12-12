@@ -45,6 +45,15 @@
 <script setup>
 import { ref, computed } from 'vue';
 
+/**
+ * 3D 视差卡片组件：根据鼠标位置对各图层施加 translate3d 与卡片旋转，营造视差纵深。
+ * @property {String} title - 卡片标题（同时作为 title 插槽的兜底内容）
+ * @property {String} description - 卡片描述（同时作为 description 插槽的兜底内容）
+ * @property {String} buttonText - 按钮文案（同时作为 button 插槽的兜底内容）
+ * @property {Object} zOffsets - 各图层的 z 轴偏移量表，键名为图层标识
+ * @property {Number} elements - 自定义元素图层的数量
+ * @property {Number} sensitivity - 视差与旋转的敏感系数
+ */
 const props = defineProps({
   title: {
     type: String,
@@ -128,7 +137,9 @@ const cardStyle = computed(() => {
 });
 
 const handleMouseMove = (event) => {
-  if (!containerRef.value) return;
+  if (!containerRef.value) {
+    return;
+  }
 
   isHovered.value = true;
   const rect = containerRef.value.getBoundingClientRect();
@@ -142,10 +153,10 @@ const handleMouseMove = (event) => {
     card.style.setProperty('--mouse-y', `${yPercent}%`);
   }
 
-  const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-  const y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
+  const offsetX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  const offsetY = ((event.clientY - rect.top) / rect.height) * 2 - 1;
 
-  mousePosition.value = { x, y };
+  mousePosition.value = { x: offsetX, y: offsetY };
 };
 
 const resetCard = () => {
@@ -153,6 +164,11 @@ const resetCard = () => {
   mousePosition.value = { x: 0, y: 0 };
 };
 
+/**
+ * 对外暴露的方法：
+ * - resetCard：复位卡片姿态与鼠标位置
+ * - setMousePosition：直接设置归一化鼠标位置（用于外部驱动预览）
+ */
 defineExpose({
   resetCard,
   setMousePosition: (position) => {
@@ -161,7 +177,7 @@ defineExpose({
 });
 </script>
 
-<style lang="scss" scoped>
+<style scoped lang="scss">
 @use './async-demo/static/scss/theme.scss';
 
 .parallax-card-container {

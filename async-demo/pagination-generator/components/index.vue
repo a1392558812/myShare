@@ -1,217 +1,339 @@
 <template>
-  <nav class="pagination-bar" role="navigation" aria-label="Pagination">
-    <component v-for="part in normalizedOrder" :is="partComponent(part)" :key="part" />
+  <nav class="pagination-bar" role="navigation" aria-label="分页导航">
+    <component v-for="partName in normalizedOrder" :is="resolvePartComponent(partName)" :key="partName" />
   </nav>
 </template>
 
 <script setup lang="jsx">
-import { computed, ref, watch, useSlots } from 'vue';
+import { computed, ref, watch, useSlots } from 'vue'
+
+/** 允许展示的三个区块，同时也是缺省展示顺序 */
+const DEFAULT_DISPLAY_ORDER = ['pages', 'size-picker', 'quick-jumper']
+
+/** 页码窗口大小的上下限与缺省值 */
+const MIN_PAGE_SLOT = 3
+const MAX_PAGE_SLOT = 15
+const DEFAULT_PAGE_SLOT = 7
+
+/** 缺省每页条数 */
+const DEFAULT_PAGE_SIZE = 10
+
+/** 省略号占位符 */
+const ELLIPSIS_TEXT = '…'
 
 const props = defineProps({
-  // 展示顺序：['pages', 'size-picker', 'quick-jumper']
+  /** 区块展示顺序，取值 pages / size-picker / quick-jumper */
   displayOrder: { type: Array, default: () => ['pages', 'size-picker', 'quick-jumper'] },
+  /** 总条数 */
   pageTotal: { type: Number, default: 200 },
+  /** 当前页码，支持 v-model */
   modelValue: { type: Number, default: 1 },
+  /** 页码窗口大小，即同屏展示的页码数量 */
   pageSlot: { type: Number, default: 7 },
+  /** 每页条数候选列表 */
   pageSizes: { type: Array, default: () => [10, 20, 30, 50] },
+  /** 每页条数，支持 v-model:page-size */
   pageSize: { type: Number, default: 10 },
-});
+})
 
-const slotsStore = useSlots();
-console.log('slotsStore', slotsStore)
+const componentSlots = useSlots()
 
-const emits = defineEmits(['update:modelValue', 'update:pageSize', 'change', 'size-change', 'jump']);
+/**
+ * 组件事件：
+ * - update:modelValue 页码变更
+ * - update:pageSize 每页条数变更
+ * - change 页码变更，携带 { page, pageSize }
+ * - size-change 每页条数变更，携带 { page, pageSize }
+ * - jump 快速跳转，携带 { from, to }
+ */
+const emit = defineEmits(['update:modelValue', 'update:pageSize', 'change', 'size-change', 'jump'])
 
+/** 规范化后的展示顺序：过滤非法区块、去重，为空时回退缺省顺序 */
 const normalizedOrder = computed(() => {
-  const allowed = new Set(['pages', 'size-picker', 'quick-jumper']);
-  const unique = [];
-  for (const k of props.displayOrder || []) {
-    if (allowed.has(k) && !unique.includes(k)) unique.push(k);
+  const validPartList = []
+  const candidateOrder = props.displayOrder || []
+  candidateOrder.forEach((partName) => {
+    if (!DEFAULT_DISPLAY_ORDER.includes(partName)) {
+      return
+    }
+    if (validPartList.includes(partName)) {
+      return
+    }
+    validPartList.push(partName)
+  })
+  return validPartList.length ? validPartList : DEFAULT_DISPLAY_ORDER
+})
+
+/** 总页数 */
+const pageCount = computed(() => {
+  return Math.ceil((props.pageTotal || 0) / (props.pageSize || DEFAULT_PAGE_SIZE))
+})
+
+/**
+ * 将任意页码收敛到 [1, 总页数] 区间内的整数
+ * @param {Number|String} pageValue 待校验的页码
+ * @returns {Number} 合法页码
+ */
+const clampPage = (pageValue) => {
+  const maxPage = Math.max(1, pageCount.value || 1)
+  const pageNumber = Math.floor(Number(pageValue) || 1)
+  return Math.min(Math.max(1, pageNumber), maxPage)
+}
+
+/** 当前页码 */
+const currentPage = ref(clampPage(props.modelValue))
+/** 当前每页条数 */
+const currentPageSize = ref(props.pageSize || props.pageSizes[0] || DEFAULT_PAGE_SIZE)
+/** 快速跳转输入框的文本 */
+const jumpPageValue = ref('')
+
+watch(() => props.modelValue, (nextPage) => {
+  const safePage = clampPage(nextPage)
+  currentPage.value = safePage
+  if (safePage !== nextPage) {
+    emit('update:modelValue', safePage)
   }
-  return unique.length ? unique : ['pages', 'size-picker', 'quick-jumper'];
-});
+})
 
-const pageCount = computed(() => Math.ceil((props.pageTotal || 0) / (props.pageSize || 10)));
-
-const current = ref(Math.min(Math.max(1, props.modelValue || 1), Math.max(1, pageCount.value || 1)));
-const curSize = ref(props.pageSize || (props.pageSizes[0] || 10));
-
-watch(() => props.modelValue, (v) => {
-  current.value = clampPage(v);
-});
 watch(() => props.pageTotal, () => {
-  current.value = clampPage(current.value);
-});
-watch(() => props.pageSize, (v) => {
+  const safePage = clampPage(currentPage.value)
+  if (safePage === currentPage.value) {
+    return
+  }
+  currentPage.value = safePage
+  emit('update:modelValue', safePage)
+})
 
-  curSize.value = v;
-});
+watch(() => props.pageSize, (nextPageSize) => {
+  currentPageSize.value = nextPageSize
+  const safePage = clampPage(currentPage.value)
+  if (safePage === currentPage.value) {
+    return
+  }
+  currentPage.value = safePage
+  emit('update:modelValue', safePage)
+  emit('change', { page: safePage, pageSize: nextPageSize })
+})
 
-const clampPage = (p) => {
-  const max = Math.max(1, pageCount.value || 1);
-  const n = Math.floor(p || 1);
-  return Math.min(Math.max(1, n), max);
-};
+/**
+ * 跳转到指定页码，页码非法或与当前页相同时不处理
+ * @param {Number} pageValue 目标页码
+ * @returns {void}
+ */
+const goTo = (pageValue) => {
+  const safePage = clampPage(pageValue)
+  if (safePage === currentPage.value) {
+    return
+  }
+  currentPage.value = safePage
+  emit('update:modelValue', safePage)
+  emit('change', { page: safePage, pageSize: currentPageSize.value })
+}
 
-const goTo = (p) => {
-  const target = clampPage(p);
-  if (target === current.value) return;
-  current.value = target;
-  emits('update:modelValue', target);
-  emits('change', { page: target, pageSize: curSize.value });
-};
+/**
+ * 跳转到上一页
+ * @returns {void}
+ */
+const goToPrevPage = () => {
+  goTo(currentPage.value - 1)
+}
 
-const prev = () => goTo(current.value - 1);
-const next = () => goTo(current.value + 1);
+/**
+ * 跳转到下一页
+ * @returns {void}
+ */
+const goToNextPage = () => {
+  goTo(currentPage.value + 1)
+}
 
-const pages = computed(() => {
-  const total = Math.max(1, pageCount.value || 1);
-  const slot = Math.max(3, Math.min(15, props.pageSlot || 7));
+/** 页码列表：数字为页码，省略号以 ELLIPSIS_TEXT 表示 */
+const pageItems = computed(() => {
+  const totalPages = Math.max(1, pageCount.value || 1)
+  const slotSize = Math.max(MIN_PAGE_SLOT, Math.min(MAX_PAGE_SLOT, props.pageSlot || DEFAULT_PAGE_SLOT))
 
-  if (total <= slot) {
-    return Array.from({ length: total }, (_, i) => i + 1);
+  if (totalPages <= slotSize) {
+    const fullPageList = []
+    for (let pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
+      fullPageList.push(pageNumber)
+    }
+    return fullPageList
   }
 
-  let start, end;
-  const center = current.value;
-
-  let displayCount = slot;
-
-  const showFirstPage = center > Math.ceil(slot / 2);
-  const showLastPage = center < total - Math.floor(slot / 2);
-
-  if (showFirstPage) displayCount--;
-  if (showLastPage) displayCount--;
-
-  const half = Math.floor(displayCount / 2);
-  start = Math.max(1, center - half);
-
-  end = Math.min(total, start + displayCount - 1);
-
-  if (end - start + 1 < displayCount) {
-    start = Math.max(1, end - displayCount + 1);
+  let visibleCount = slotSize
+  const needFirstPage = currentPage.value > Math.ceil(slotSize / 2)
+  const needLastPage = currentPage.value < totalPages - Math.floor(slotSize / 2)
+  if (needFirstPage) {
+    visibleCount--
+  }
+  if (needLastPage) {
+    visibleCount--
   }
 
-  const res = [];
+  const halfWindow = Math.floor(visibleCount / 2)
+  let windowStart = Math.max(1, currentPage.value - halfWindow)
+  let windowEnd = Math.min(totalPages, windowStart + visibleCount - 1)
+  if (windowEnd - windowStart + 1 < visibleCount) {
+    windowStart = Math.max(1, windowEnd - visibleCount + 1)
+  }
 
-  if (start > 1) {
-    res.push(1);
-    if (start > 2) {
-      res.push('…');
+  const pageList = []
+  if (windowStart > 1) {
+    pageList.push(1)
+    if (windowStart > 2) {
+      pageList.push(ELLIPSIS_TEXT)
     }
   }
 
-  for (let i = start; i <= end; i++) {
-    res.push(i);
+  for (let pageNumber = windowStart; pageNumber <= windowEnd; pageNumber++) {
+    pageList.push(pageNumber)
   }
 
-  if (end < total) {
-    if (end < total - 1) {
-      res.push('…');
+  if (windowEnd < totalPages) {
+    if (windowEnd < totalPages - 1) {
+      pageList.push(ELLIPSIS_TEXT)
     }
-    res.push(total);
+    pageList.push(totalPages)
   }
 
-  console.log(start, end, res);
-  return res;
-});
+  return pageList
+})
 
-const changeSize = (size) => {
-  if (size === curSize.value) return;
-  curSize.value = size;
-  emits('update:pageSize', size);
-  emits('size-change', { page: current.value, pageSize: size });
-};
-
-const jumpInput = ref('');
-const doJump = () => {
-  const n = Number(jumpInput.value);
-  if (!Number.isFinite(n)) return;
-  const target = clampPage(n);
-  emits('jump', { from: current.value, to: target });
-  goTo(target);
-  jumpInput.value = '';
-};
-
-const partComponent = (part) => {
-  switch (part) {
-    case 'pages': return PagesPart;
-    case 'size-picker': return SizePickerPart;
-    case 'quick-jumper': return QuickJumperPart;
-    default: return { template: '<div />' };
+/**
+ * 切换每页条数
+ * @param {Number} nextPageSize 新的每页条数
+ * @returns {void}
+ */
+const changePageSize = (nextPageSize) => {
+  if (nextPageSize === currentPageSize.value) {
+    return
   }
-};
+  currentPageSize.value = nextPageSize
+  emit('update:pageSize', nextPageSize)
+  emit('size-change', { page: currentPage.value, pageSize: nextPageSize })
+}
 
+/**
+ * 提交快速跳转输入框中的页码
+ * @returns {void}
+ */
+const submitJump = () => {
+  const targetNumber = Number(jumpPageValue.value)
+  if (!Number.isFinite(targetNumber)) {
+    return
+  }
+  const targetPage = clampPage(targetNumber)
+  emit('jump', { from: currentPage.value, to: targetPage })
+  goTo(targetPage)
+  jumpPageValue.value = ''
+}
+
+/** 兜底空区块，避免非法区块名导致渲染报错 */
+const EmptyPart = () => {
+  return null
+}
+
+/** 页码主区块：上一页 + 页码列表 + 下一页，均支持插槽覆盖 */
 const PagesPart = () => {
   return (<div class="pages-wrap">
     {
-      slotsStore.pagePrev
-        ? slotsStore.pagePrev({ click: prev, pageCount: pageCount.value })
-        : (<button class="page-btn" disabled={current.value === 1} onClick={prev}>上一页</button>)
+      componentSlots.pagePrev
+        ? componentSlots.pagePrev({ click: goToPrevPage, pageCount: pageCount.value })
+        : (<button class="page-btn" disabled={currentPage.value === 1} onClick={goToPrevPage}>上一页</button>)
     }
     <ul class="pages">
-      {pages.value.map((p, idx) => (
-        <li key={idx}>
+      {pageItems.value.map((pageItem, pageIndex) => (
+        <li key={pageIndex}>
           {
-            typeof p === 'number'
-              ? (slotsStore.pageNumber
-                ? slotsStore.pageNumber({
-                  page: p,
-                  click: () => goTo(p),
+            typeof pageItem === 'number'
+              ? (componentSlots.pageNumber
+                ? componentSlots.pageNumber({
+                  page: pageItem,
+                  click: () => {
+                    goTo(pageItem)
+                  },
+                  pageCount: pageCount.value,
                 }) : (<button
-                  class={`page-number ${p === current.value ? 'active' : ''}`}
-                  onClick={() => goTo(p)}>{p}</button>)
+                  class={pageItem === currentPage.value ? 'page-number active' : 'page-number'}
+                  onClick={() => {
+                    goTo(pageItem)
+                  }}>{pageItem}</button>)
               )
-              : (slotsStore.pageEllipsis
-                ? slotsStore.pageEllipsis({ page: p })
-                : (<span v-else class="ellipsis">{p}</span>)
+              : (componentSlots.pageEllipsis
+                ? componentSlots.pageEllipsis({ page: pageItem, pageCount: pageCount.value })
+                : (<span class="ellipsis">{pageItem}</span>)
               )
           }
         </li>
       ))}
     </ul>
     {
-      slotsStore.pageNext
-        ? slotsStore.pageNext({ click: next, pageCount: pageCount.value })
-        : (<button class="page-btn" disabled={current.value === pageCount.value} onClick={next}>下一页</button>)
+      componentSlots.pageNext
+        ? componentSlots.pageNext({ click: goToNextPage, pageCount: pageCount.value })
+        : (<button class="page-btn" disabled={currentPage.value === pageCount.value} onClick={goToNextPage}>下一页</button>)
     }
   </div>)
-};
-
-const SizePickerPart = () => {
-  return slotsStore.sizePicker
-    ? slotsStore.sizePicker({ pageCount: pageCount.value })
-    : (<div class="size-picker">
-      每页：
-      {
-        props.pageSizes.find((size) => size === curSize.value)
-          ? (<select value={curSize.value} onChange={(e) => changeSize(+e.target.value)}>
-            {props.pageSizes.map((pageSizeItem) => {
-              return <option key={pageSizeItem} value={pageSizeItem}>{pageSizeItem}</option>
-            })}
-          </select>)
-          : curSize.value
-      }
-    </div>)
 }
 
+/** 每页条数选择区块，支持 sizePicker 插槽覆盖 */
+const SizePickerPart = () => {
+  if (componentSlots.sizePicker) {
+    return componentSlots.sizePicker({ pageCount: pageCount.value })
+  }
+  return (<div class="size-picker">
+    每页：
+    {
+      props.pageSizes.includes(currentPageSize.value)
+        ? (<select value={currentPageSize.value} onChange={(changeEvent) => {
+          changePageSize(Number(changeEvent.target.value))
+        }}>
+          {props.pageSizes.map((pageSizeOption) => {
+            return <option key={pageSizeOption} value={pageSizeOption}>{pageSizeOption}</option>
+          })}
+        </select>)
+        : (<span class="size-text">{currentPageSize.value}</span>)
+    }
+  </div>)
+}
+
+/** 快速跳转区块，支持 quickJumper 插槽覆盖 */
 const QuickJumperPart = () => {
-  return slotsStore.quickJumper
-    ? slotsStore.quickJumper({ pageCount: pageCount.value })
-    : (<div class="quick-jumper">
-      跳至：
-      <input type="number" value={jumpInput.value} onInput={(e) => jumpInput.value = e.target.value} min="1" step="1" />
-      <button class="go-btn" onClick={doJump}>Go</button>
-    </div >)
-};
+  if (componentSlots.quickJumper) {
+    return componentSlots.quickJumper({ pageCount: pageCount.value })
+  }
+  return (<div class="quick-jumper">
+    跳至：
+    <input type="number" value={jumpPageValue.value} min="1" step="1" onInput={(inputEvent) => {
+      jumpPageValue.value = inputEvent.target.value
+    }} />
+    <button class="go-btn" onClick={submitJump}>Go</button>
+  </div>)
+}
+
+/**
+ * 按区块名返回对应的函数式组件
+ * @param {String} partName 区块名
+ * @returns {Function} 区块组件
+ */
+const resolvePartComponent = (partName) => {
+  if (partName === 'pages') {
+    return PagesPart
+  }
+  if (partName === 'size-picker') {
+    return SizePickerPart
+  }
+  if (partName === 'quick-jumper') {
+    return QuickJumperPart
+  }
+  return EmptyPart
+}
 
 defineExpose({
   goTo,
-  prev,
-  next,
-  changeSize,
-  doJump,
-});
+  goToPrevPage,
+  goToNextPage,
+  changePageSize,
+  submitJump,
+})
 </script>
 
 <style scoped lang="scss">
@@ -220,6 +342,7 @@ defineExpose({
 .pagination-bar {
   @include control-shared;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-sm $spacing-md;
@@ -273,6 +396,11 @@ defineExpose({
         outline: none;
         border-color: $primary-color;
       }
+    }
+
+    .size-text {
+      color: $dark-gray;
+      font-family: monospace;
     }
   }
 

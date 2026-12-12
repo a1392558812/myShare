@@ -1,88 +1,47 @@
 <template>
-  <div class="app-container">
-    <main class="main-content">
-      <section class="control-panel">
-        <div class="header-actions">
-          <h2>Marquee 跑马灯</h2>
-          <div class="add-layer-wrap">
-            <button class="add-layer-btn" @click="openDialog({ overlayStyle: { zIndex: 1000 } })">查看源码</button>
-          </div>
+  <app-container>
+    <layout-com style="width: 400px" title="Marquee 跑马灯" type="panel"
+      :addLayerBtnList="[{ label: '查看源码', callback: () => { openDialog({ overlayStyle: { zIndex: 1000 } }); } }]">
+
+      <control-item label="auto-fill：重复填充空白" inputType="checkbox" v-model="autoFill" />
+
+      <control-item label="speed：像素/秒" inputType="number" v-model.number="speed" :label-value="`${speed} px/s`"
+        :slotProps="{ min: 0, max: 300, step: 1 }" />
+
+      <control-item label="direction：方向">
+        <selectCom v-model="direction" :options="DIRECTION_OPTIONS" />
+      </control-item>
+
+      <control-item label="内容" :label-value="' ' + ''" inputType="textarea" v-model="text"
+        :slotProps="{ placeholder: '输入跑马灯内容' }" />
+    </layout-com>
+
+    <layout-com title="预览" type="preview">
+      <template #preview>
+        <div style="height: 160px;">
+          <Marquee :auto-fill="autoFill" :speed="speed" :direction="direction">
+            <div style="border: 1px solid #2563eb;">{{ text }}</div>
+          </Marquee>
         </div>
+      </template>
 
-        <div class="grid-controls">
-          <div class="shadow-layer">
-            <div class="control-group">
-              <div class="control-item">
-                <div class="control-label">
-                  <span>auto-fill：重复填充空白</span>
-                  <span class="value-display">{{ autoFill ? '开启' : '关闭' }}</span>
-                </div>
-                <select v-model="autoFill">
-                  <option :value="true">true</option>
-                  <option :value="false">false</option>
-                </select>
-              </div>
-
-              <div class="control-item">
-                <div class="control-label">
-                  <span>speed：像素/秒</span>
-                  <span class="value-display">{{ speed }} px/s</span>
-                </div>
-                <input type="number" v-model.number="speed" min="0" max="300" step="1" />
-              </div>
-
-              <div class="control-item">
-                <div class="control-label">
-                  <span>direction：方向</span>
-                  <span class="value-display">{{ directionLabel }}</span>
-                </div>
-                <select v-model="direction">
-                  <option value="rtl">右到左</option>
-                  <option value="ltr">左到右</option>
-                  <option value="ttb">上到下</option>
-                  <option value="btt">下到上</option>
-                </select>
-              </div>
-
-              <div class="control-item">
-                <div class="control-label">
-                  <span>内容</span>
-                </div>
-                <input type="text" v-model="text" placeholder="输入跑马灯内容" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="preview-panel">
-        <h2>预览</h2>
-        <div class="preview-container">
-          <div class="preview-box">
-            <Marquee :auto-fill="autoFill" :speed="speed" :direction="direction">
-              <div class="marquee-item">{{ text }}</div>
-            </Marquee>
-          </div>
-        </div>
-
-        <div class="code-section">
-          <h2>示例</h2>
-          <div class="code-container">
-            <pre><code>{{ exampleCode }}</code></pre>
-            <button class="copy-button" @click="onCopyClick" :class="{ 'copied': copied }">
-              {{ copied ? '✓ 已复制' : '📋 复至配置' }}
-            </button>
-
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
+      <template #code>
+        <code-copy-content :code="exampleCode" title="使用示例" />
+      </template>
+    </layout-com>
+  </app-container>
 </template>
 
 <script setup>
 import { ref, computed } from 'vue'
 import Marquee from './components/index.vue'
+import {
+  selectCom,
+  controlItem,
+  codeCopyContent,
+  layoutCom,
+  appContainer,
+} from '../components/form-control/index.vue'
 import baseConfig from '../static/hooks/extends.js'
 
 defineOptions({
@@ -91,241 +50,31 @@ defineOptions({
   }),
 })
 
-const copied = ref(false)
+/** 方向选项表：value 与 Marquee 组件的 direction 入参一一对应 */
+const DIRECTION_OPTIONS = [
+  { value: 'rtl', label: '右到左' },
+  { value: 'ltr', label: '左到右' },
+  { value: 'ttb', label: '上到下' },
+  { value: 'btt', label: '下到上' },
+]
 
+/** 是否自动用内容重复铺满容器空白 */
 const autoFill = ref(false)
+/** 滚动速度（像素/秒），为 0 时暂停 */
 const speed = ref(120)
+/** 滚动方向 */
 const direction = ref('rtl')
+/** 跑马灯展示文本 */
 const text = ref('这是一段跑马灯文本 —— Marquee Demo 这是一段跑马灯文本 —— Marquee Demo')
 
-const directionLabel = computed(() => {
-  switch (direction.value) {
-    case 'rtl': return '右到左'
-    case 'ltr': return '左到右'
-    case 'ttb': return '上到下'
-    case 'btt': return '下到上'
-    default: return direction.value
-  }
-})
 
+
+/** 根据当前参数生成 Marquee 组件的使用示例代码 */
 const exampleCode = computed(() => {
-  return `<div class=\"marquee-preview\" style=\"height: 160px;\">\n  <Marquee auto-fill=${autoFill.value} speed=${speed.value} direction=\"${direction.value}\">\n    <div class=\"marquee-item\">${text.value}</div>\n  </Marquee>\n</div>`
+  return `<div class="marquee-preview" style="height: 160px;">
+  <Marquee auto-fill=${autoFill.value} speed=${speed.value} direction="${direction.value}">
+    <div class="marquee-item">${text.value}</div>
+  </Marquee>
+</div>`
 })
-
-const onCopyClick = () => {
-  navigator.clipboard.writeText(exampleCode.value).then(() => {
-    copied.value = true;
-    setTimeout(() => {
-      copied.value = false;
-    }, 2000);
-  });
-};
 </script>
-
-<style scoped lang="scss">
-@use './async-demo/static/scss/theme.scss';
-
-.app-container {
-  height: calc(100vh - $spacing-md * 2);
-  background-color: $light-gray;
-  padding: $spacing-md;
-  margin: 0 auto;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-
-  .main-content {
-    width: calc(100vw - $spacing-md * 2);
-    display: flex;
-    gap: $spacing-lg;
-    height: 100%;
-
-    .control-panel {
-      @include control-shared;
-      width: calc(500px - $spacing-md * 2);
-      flex-shrink: 0;
-      overflow: auto;
-      padding: $spacing-md;
-      box-shadow: $shadow-light;
-      height: calc(100% - $spacing-md * 2);
-
-      .header-actions {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: $spacing-md;
-
-        h2 {
-          color: $dark-gray;
-          margin: 0;
-          font-size: 20px;
-          font-weight: 600;
-        }
-
-        .add-layer-wrap {
-          display: flex;
-          gap: $spacing-md;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .add-layer-btn {
-          @include button-shared;
-          background-color: $primary-color;
-          color: white;
-          gap: $spacing-xs;
-
-          &:hover {
-            background-color: darken($primary-color, 10%);
-          }
-        }
-      }
-
-      .grid-controls {
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-md;
-      }
-
-      .shadow-layer {
-        @include control-shared;
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-sm;
-
-        .control-group {
-          display: flex;
-          flex-direction: column;
-          gap: $spacing-md;
-        }
-
-        .control-item {
-          display: flex;
-          flex-direction: column;
-          gap: $spacing-xs;
-        }
-
-        .control-label {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          color: $dark-gray;
-          font-weight: 500;
-          font-size: 14px;
-        }
-
-        .value-display {
-          color: $primary-color;
-          font-family: monospace;
-          font-size: 13px;
-        }
-      }
-    }
-
-    .preview-panel {
-      display: flex;
-      flex-direction: column;
-      gap: $spacing-lg;
-      width: calc(100% - 500px - $spacing-lg);
-      flex-shrink: 0;
-      overflow: auto;
-
-      h2 {
-        color: $dark-gray;
-        margin: 0;
-        font-size: 20px;
-        font-weight: 600;
-      }
-
-      .preview-container {
-        @include control-shared;
-        padding: $spacing-lg;
-        box-shadow: $shadow-light;
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-lg;
-      }
-
-      .preview-box {
-        height: 160px;
-        background: $light-gray;
-        border: 1px dashed $medium-gray;
-        border-radius: $border-radius;
-        display: flex;
-        align-items: stretch;
-        justify-content: stretch;
-      }
-
-      .marquee-item {
-        background: #2563eb;
-        color: #fff;
-        padding: 8px 12px;
-        border-radius: 6px;
-        box-shadow: $shadow-light;
-        white-space: nowrap;
-      }
-
-      .code-section {
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-md;
-      }
-
-      .code-container {
-        @include control-shared;
-        padding: $spacing-md;
-        margin-bottom: $spacing-md;
-        border: 1px solid $medium-gray;
-        box-shadow: $shadow-light;
-        position: relative;
-
-        pre {
-          margin: 0;
-          background: $dark-gray;
-          padding: $spacing-md;
-          border-radius: $border-radius;
-          overflow-x: auto;
-          font-family: 'Courier New', Courier, monospace;
-          font-size: 13px;
-
-          code {
-            color: $light-gray;
-          }
-        }
-
-        .copy-button {
-          position: absolute;
-          top: calc($spacing-sm + $spacing-md);
-          right: calc($spacing-sm + $spacing-md);
-          @include button-shared;
-          background-color: $primary-color;
-          color: white;
-          font-size: 12px;
-          padding: $spacing-xs $spacing-sm;
-
-          &:hover {
-            background-color: darken($primary-color, 10%);
-          }
-
-          &.copied {
-            background-color: $success-color;
-          }
-        }
-      }
-    }
-  }
-}
-
-input[type='number'],
-input[type='range'],
-select,
-input[type='text'] {
-  padding: 6px 10px;
-  border: 1px solid $medium-gray;
-  border-radius: $border-radius;
-  font-size: 14px;
-
-  &:focus {
-    outline: none;
-    border-color: $primary-color;
-  }
-}
-</style>

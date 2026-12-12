@@ -1,347 +1,181 @@
 <template>
-  <div class="app-container">
-    <main class="main-content">
-      <section class="control-panel">
-        <div class="header-actions">
-          <h2>分页</h2>
-        </div>
+  <app-container>
+    <layout-com style="width: 400px;" title="分页器生成器" type="panel"
+      :addLayerBtnList="[{ label: '查看源码', callback: () => { openDialog({ overlayStyle: { zIndex: 1000 } }); } }]">
 
-        <div class="control-group">
-          <div class="control-item">
-            <div class="control-label">
-              <span>总条数 (page-total)</span>
-              <span class="value-display">{{ pageTotal }}</span>
-            </div>
-            <input type="range" v-model.number="pageTotal" min="1" max="2000" step="1" class="range-control">
-          </div>
+      <div>
+        <div>当前页：<code>{{ currentPage }}</code></div>
+        <div>每页条数：<code>{{ pageSize }}</code></div>
+        <div>总页数：<code>{{ totalPageCount }}</code></div>
+      </div>
 
-          <div class="control-item">
-            <div class="control-label">
-              <span>页码窗口大小 (page-slot)</span>
-              <span class="value-display">{{ pageSlot }}</span>
-            </div>
-            <input type="range" v-model.number="pageSlot" min="3" max="15" step="1" class="range-control">
-          </div>
+      <control-item label="总条数 (page-total):" inputType="range" v-model.number="pageTotal"
+        :slotProps="{ min: MIN_PAGE_TOTAL, max: MAX_PAGE_TOTAL, step: 1 }" />
 
-          <div class="control-item">
-            <div class="control-label">
-              <span>每页条数 (page-sizes)</span>
-              <span class="value-display">{{ pageSizes.join(', ') }}</span>
-            </div>
-            <input type="text" v-model="sizesStr" class="text-input" placeholder="例如：10,20,30,50" />
-            <div class="hint">逗号分隔，自动去重与排序</div>
-          </div>
+      <control-item label="页码窗口大小 (page-slot):" inputType="range" v-model.number="pageSlot"
+        :slotProps="{ min: MIN_PAGE_SLOT, max: MAX_PAGE_SLOT, step: 1 }" />
 
-          <div class="control-item">
-            <div class="control-label">
-              <span>上一页</span>
-            </div>
-            <button class="common-btn" :disabled="currentPage === 1"
-              @click="paginationRef.goTo(currentPage - 1)">上一页</button>
-          </div>
+      <control-item label="每页条数候选 (page-sizes):" inputType="text" v-model="pageSizesText" label-value="使用英文,进行隔开" />
 
-          <div class="control-item">
-            <div class="control-label">
-              <span>下一页</span>
-            </div>
-            <button class="common-btn" :disabled="currentPage * pageSize > pageTotal"
-              @click="paginationRef.goTo(currentPage + 1)">下一页</button>
-          </div>
+      <control-item label="当前每页条数 (page-size):" inputType="number" v-model.number="pageSize"
+        :slotProps="{ min: 1, max: pageTotal, step: 1 }" />
 
-          <div class="control-item">
-            <div class="control-label">
-              <span>跳转至</span>
-            </div>
-            <div class="control-content">
-              <input type="number" v-model.number="jumpInput" class="text-input" placeholder="输入页码" />
-              <button class="common-btn" :disabled="jumpInput * pageSize > pageTotal"
-                @click="paginationRef.goTo(jumpInput)">跳转</button>
-            </div>
-          </div>
+      <control-item label="跳转至:" :modelValue="jumpPageValue" inputType="number"
+        @update:modelValue="(val) => jumpToPage(val)" :slotProps="{ min: 1, max: pageTotal, step: 1 }" />
 
-          <div class="control-item">
-            <div class="control-label">
-              <span>自定义-sizes-{{ pageSize }}</span>
-            </div>
-            <input type="number" v-model.number="pageSize" class="text-input" placeholder="输入每页条数" />
-          </div>
+      <control-item label="展示顺序 (display-order):">
+        <selectCom v-model="activeOrderIndex" :options="ORDER_PRESET_LIST.map((item, index) => {
+          return {
+            label: item.join(' → '),
+            value: index,
+          }
+        })" />
+      </control-item>
 
-          <div class="control-item">
-            <div class="control-label">
-              <span>展示顺序 (display-order)</span>
-              <span class="value-display">{{ displayOrder.join(' | ') }}</span>
-            </div>
-            <div class="order-presets">
-              <button :class="{ active: orderPreset === 0 }" @click="orderPreset = 0">pages → size-picker →
-                quick-jumper</button>
-              <button :class="{ active: orderPreset === 1 }" @click="orderPreset = 1">size-picker → pages →
-                quick-jumper</button>
-              <button :class="{ active: orderPreset === 2 }" @click="orderPreset = 2">quick-jumper → pages →
-                size-picker</button>
-            </div>
-          </div>
-        </div>
-      </section>
+      <custom-btn-com :disabled="currentPage === 1" @click="paginationRef.goToPrevPage()">上一页</custom-btn-com>
+      <custom-btn-com :disabled="currentPage === totalPageCount"
+        @click="paginationRef.goToNextPage()">下一页</custom-btn-com>
+    </layout-com>
 
-      <section class="preview-panel">
-        <h2>预览</h2>
-        <div class="preview-container">
-          <Pagination ref="paginationRef" v-model="currentPage" :pageTotal="pageTotal" :pageSlot="pageSlot"
-            v-model:pageSize="pageSize" :displayOrder="displayOrder">
-            <template #pageNumber="{ page, click, pageCount }">
-              <button class="page-number" :class="{ 'active': +page === +currentPage }" @click="click">{{ page
-              }}</button>
-            </template>
+    <layout-com title="预览" type="preview">
+      <template #preview>
+        <Pagination ref="paginationRef" v-model="currentPage" v-model:page-size="pageSize" :page-total="pageTotal"
+          :page-slot="pageSlot" :page-sizes="pageSizes" :display-order="displayOrder">
+          <template #pageNumber="{ page, click }">
+            <button class="page-number" :class="{ active: page === currentPage }" @click="click">{{ page }}</button>
+          </template>
 
-            <template #pageEllipsis="{ page, pageCount }">
-              <span class="ellipsis">{{ page }}</span>
-            </template>
+          <template #pageEllipsis="{ page }">
+            <span class="ellipsis">{{ page }}</span>
+          </template>
 
-            <template #pagePrev="{ click, pageCount }">
-              <button class="page-btn" :disabled="currentPage === 1" @click="click">上一页</button>
-            </template>
+          <template #pagePrev="{ click }">
+            <button class="page-btn" :disabled="currentPage === 1" @click="click">上一页</button>
+          </template>
 
-            <template #pageNext="{ click, pageCount }">
-              <button class="page-btn" :disabled="currentPage === pageCount" @click="click">下一页</button>
-            </template>
-          </Pagination>
+          <template #pageNext="{ click }">
+            <button class="page-btn" :disabled="currentPage === totalPageCount" @click="click">下一页</button>
+          </template>
+        </Pagination>
+      </template>
 
-          <div class="status">
-            <div>当前页：<code>{{ currentPage }}</code></div>
-            <div>每页条数：<code>{{ pageSize }}</code></div>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <codeContent />
-  </div>
+      <template #code>
+        <code-copy-content :code="paginationUsageCode" title="使用示例" />
+      </template>
+    </layout-com>
+  </app-container>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue';
-import baseConfig from '../static/hooks/extends.js'
+import { ref, computed, watch } from 'vue'
 import Pagination from './components/index.vue'
+import {
+  inputCom,
+  customBtnCom,
+  controlItem,
+  codeCopyContent,
+  layoutCom,
+  appContainer,
+  selectCom,
+} from '../components/form-control/index.vue'
+import baseConfig from '../static/hooks/extends.js'
 
 defineOptions({
-  extends: baseConfig({})
+  extends: baseConfig({
+    customDialog: import('../components/dialog/index.vue'),
+  }),
 })
 
-const paginationRef = ref(null);
+/** 总条数的可调范围 */
+const MIN_PAGE_TOTAL = 1
+const MAX_PAGE_TOTAL = 2000
 
-const pageTotal = ref(200);
-const pageSlot = ref(5);
-const sizesStr = ref('10,20,30,50');
-const orderPreset = ref(0);
-const currentPage = ref(1);
-const pageSize = ref(10);
-const jumpInput = ref(1);
+/** 页码窗口大小的可调范围，与分页组件内部限制保持一致 */
+const MIN_PAGE_SLOT = 3
+const MAX_PAGE_SLOT = 15
 
-const pageSizes = computed(() => {
-  const arr = sizesStr.value.split(',').map(s => Number(s.trim())).filter(n => Number.isFinite(n) && n > 0);
-  const uniq = Array.from(new Set(arr));
-  return uniq.sort((a, b) => a - b);
-});
-
-const orderPresetsMap = [
+/** 展示顺序预设表：每一项的三个区块名顺序即渲染顺序 */
+const ORDER_PRESET_LIST = [
   ['pages', 'size-picker', 'quick-jumper'],
   ['size-picker', 'pages', 'quick-jumper'],
   ['quick-jumper', 'pages', 'size-picker'],
-];
+]
 
-const displayOrder = computed(() => orderPresetsMap[orderPreset.value] || orderPresetsMap[0]);
+/** 分页组件实例，用于触发组件内部的分页方法 */
+const paginationRef = ref(null)
 
-watch(pageTotal, (v) => {
-  if (currentPage.value * pageSize.value > v) currentPage.value = Math.ceil(v / pageSize.value);
-  if (currentPage.value * pageSize.value < 1) currentPage.value = 1;
-});
+/** 总条数 */
+const pageTotal = ref(200)
+/** 页码窗口大小 */
+const pageSlot = ref(5)
+/** 每页条数候选的输入文本 */
+const pageSizesText = ref('10,20,30,50')
+/** 待跳转的目标页码 */
+const jumpPageValue = ref(1)
+/** 当前选中的展示顺序预设下标 */
+const activeOrderIndex = ref(0)
+/** 当前页码 */
+const currentPage = ref(1)
+/** 当前每页条数 */
+const pageSize = ref(10)
 
-watch(pageSizes, (list) => {
-  if (!list.includes(pageSize.value) && list.length) {
-    pageSize.value = list[0];
-  }
-});
-</script>
+/** 每页条数候选列表：逗号分隔，过滤非法值后去重并升序 */
+const pageSizes = computed(() => {
+  const sizeList = pageSizesText.value
+    .split(',')
+    .map((sizeText) => Number(sizeText.trim()))
+    .filter((sizeNumber) => Number.isFinite(sizeNumber) && sizeNumber > 0)
+  const uniqueSizeList = Array.from(new Set(sizeList))
+  return uniqueSizeList.sort((firstSize, secondSize) => firstSize - secondSize)
+})
 
-<style scoped lang="scss">
-@use './async-demo/static/scss/theme.scss';
+/** 当前生效的展示顺序 */
+const displayOrder = computed(() => {
+  return ORDER_PRESET_LIST[activeOrderIndex.value] || ORDER_PRESET_LIST[0]
+})
 
-.app-container {
-  background-color: $light-gray;
-  padding: $spacing-md;
-  margin: 0 auto;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+/** 总页数 */
+const totalPageCount = computed(() => {
+  return Math.max(1, Math.ceil(pageTotal.value / pageSize.value))
+})
 
-  .main-content {
-    display: flex;
-    gap: $spacing-lg;
-    // height: calc(100vh - $spacing-md * 2);
-    width: calc(100% - 2 * $spacing-md);
-
-    .control-panel {
-      @include control-shared;
-      width: 400px;
-      flex-shrink: 0;
-      overflow: auto;
-      padding: $spacing-md;
-      box-shadow: $shadow-light;
-      height: calc(100% - $spacing-md * 2);
-
-      .header-actions {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: $spacing-md;
-
-        h2 {
-          color: $dark-gray;
-          margin: 0;
-          font-size: 20px;
-          font-weight: 600;
-        }
-      }
-
-      .control-group {
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-md;
-
-        .control-item {
-          display: flex;
-          flex-direction: column;
-          gap: $spacing-xs;
-
-          .control-label {
-            display: flex;
-            justify-content: space-between;
-            font-size: 14px;
-
-            span:first-child {
-              font-weight: 500;
-              color: $dark-gray;
-            }
-
-            .value-display {
-              color: $primary-color;
-              font-family: monospace;
-              font-size: 13px;
-            }
-          }
-
-          .control-content {
-            display: flex;
-            align-items: center;
-            gap: $spacing-xs;
-          }
-
-          .range-control {
-            width: 100%;
-            height: 6px;
-            -webkit-appearance: none;
-            appearance: none;
-            background: $light-gray;
-            border-radius: 3px;
-            outline: none;
-
-            &::-webkit-slider-thumb {
-              -webkit-appearance: none;
-              appearance: none;
-              width: 18px;
-              height: 18px;
-              border-radius: 50%;
-              background: $primary-color;
-              cursor: pointer;
-              transition: background $transition-speed;
-
-              &:hover {
-                background: darken($primary-color, 10%);
-              }
-            }
-          }
-
-          .text-input {
-            padding: 8px 12px;
-            border: 1px solid $medium-gray;
-            border-radius: $border-radius;
-            font-family: monospace;
-            font-size: 14px;
-
-            &:focus {
-              outline: none;
-              border-color: $primary-color;
-            }
-          }
-
-          .order-presets {
-            display: flex;
-            flex-direction: column;
-            gap: $spacing-xs;
-
-            button {
-              @include button-shared;
-              background-color: $light-gray;
-              color: $dark-gray;
-              text-align: left;
-
-              &.active {
-                border-color: $primary-color;
-                color: $primary-color;
-              }
-
-              &:hover {
-                background-color: $medium-gray;
-              }
-            }
-          }
-
-          .common-btn {
-            @include button-shared;
-            background-color: $light-gray;
-            color: $dark-gray;
-            text-align: left;
-
-            &:hover {
-              background-color: $medium-gray;
-            }
-          }
-        }
-      }
-    }
-
-    .preview-panel {
-      display: flex;
-      flex-direction: column;
-      gap: $spacing-lg;
-      width: calc(100% - $spacing-lg - 400px);
-      flex-shrink: 0;
-
-      h2 {
-        color: $dark-gray;
-        margin: 0;
-        font-size: 20px;
-        font-weight: 600;
-      }
-
-      .preview-container {
-        @include control-shared;
-        padding: $spacing-lg;
-        box-shadow: $shadow-light;
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-lg;
-        background: white;
-      }
-
-      .status {
-        display: flex;
-        gap: $spacing-lg;
-        color: $dark-gray;
-
-        code {
-          color: $primary-color;
-        }
-      }
-    }
-  }
+/** 跳转到输入框指定的页码 */
+const jumpToPage = (val) => {
+  jumpPageValue.value = val
+  paginationRef.value.goTo(jumpPageValue.value)
 }
-</style>
+
+watch(pageTotal, (nextPageTotal) => {
+  if (currentPage.value > Math.max(1, Math.ceil(nextPageTotal / pageSize.value))) {
+    currentPage.value = Math.max(1, Math.ceil(nextPageTotal / pageSize.value))
+  }
+})
+
+watch(pageSize, () => {
+  if (currentPage.value > totalPageCount.value) {
+    currentPage.value = totalPageCount.value
+  }
+})
+
+watch(pageSizes, (nextPageSizes) => {
+  if (nextPageSizes.length && !nextPageSizes.includes(pageSize.value)) {
+    pageSize.value = nextPageSizes[0]
+  }
+})
+
+/** 根据当前参数生成分页组件的使用示例代码 */
+const paginationUsageCode = computed(() => {
+  const orderText = displayOrder.value.map((partName) => `'${partName}'`).join(', ')
+  return `<Pagination
+  v-model="currentPage"
+  v-model:page-size="pageSize"
+  :page-total="${pageTotal.value}"
+  :page-slot="${pageSlot.value}"
+  :page-sizes="[${pageSizes.value.join(', ')}]"
+  :display-order="[${orderText}]">
+  <template #pageNumber="{ page, click }">
+    <button :class="{ active: page === currentPage }" @click="click">{{ page }}</button>
+  </template>
+</Pagination>`
+})
+</script>

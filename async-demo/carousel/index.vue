@@ -1,9 +1,11 @@
 <template>
   <div>
     <div>
-      <customBtnCom inputType="number" @click="toRotation">
-        旋转角度
-      </customBtnCom>
+      <div style="display: flex; align-items: center; gap: 5px;">
+        <div>旋转角度:</div>
+        <inputBtn type="number" v-model="rotation" />
+      </div>
+
       <customBtnCom @click="ifAutoRotation ? toPauseAutoRotation() : toAutoRotation()">
         {{ ifAutoRotation ? '暂停' : '自动' }}旋转-{{ ifAutoRotation }}
       </customBtnCom>
@@ -50,6 +52,8 @@ import { ref } from 'vue'
 import {
   customBtnCom,
 } from '../components/form-control/index.vue'
+import inputBtn from '../components/input-btn/index.vue'
+
 const randomColor = () => `rgb(${Math.floor(Math.random() * 256)}, ${Math.floor(Math.random() * 256)}, ${Math.floor(Math.random() * 256)})`
 const listFun = () => (new Array(12).fill(0).map((item, index) => ({
   index: index,
@@ -80,10 +84,6 @@ const onDrag = (e) => {
 
 const endDrag = () => {
   isDragging.value = false
-}
-
-const toRotation = (e, val) => {
-  rotation.value = Number(val % 360)
 }
 
 const autoRotation = () => {

@@ -51,75 +51,79 @@ const currentAdsorption = computed(() => {
   }
   return { ...currentPos.value };
 })
-const calculateDistance = (rect1, rect2) => {
-  const overlapX = !(rect1.right < rect2.left || rect1.left > rect2.right);
-  const overlapY = !(rect1.bottom < rect2.top || rect1.top > rect2.bottom);
+/** 计算两个矩形之间的最短间隙，重叠时返回 0 */
+const calculateDistance = (sourceRect, targetRect) => {
+  const overlapX = !(sourceRect.right < targetRect.left || sourceRect.left > targetRect.right);
+  const overlapY = !(sourceRect.bottom < targetRect.top || sourceRect.top > targetRect.bottom);
   if (overlapX && overlapY) {
     return 0;
   }
-  let dx, dy;
-  if (rect1.right < rect2.left) {
-    dx = rect2.left - rect1.right;
-  } else if (rect1.left > rect2.right) {
-    dx = rect1.left - rect2.right;
-  } else {
-    dx = 0;
+  let deltaX = 0;
+  let deltaY = 0;
+  if (sourceRect.right < targetRect.left) {
+    deltaX = targetRect.left - sourceRect.right;
+  } else if (sourceRect.left > targetRect.right) {
+    deltaX = sourceRect.left - targetRect.right;
   }
-  if (rect1.bottom < rect2.top) {
-    dy = rect2.top - rect1.bottom;
-  } else if (rect1.top > rect2.bottom) {
-    dy = rect1.top - rect2.bottom;
-  } else {
-    dy = 0;
+  if (sourceRect.bottom < targetRect.top) {
+    deltaY = targetRect.top - sourceRect.bottom;
+  } else if (sourceRect.top > targetRect.bottom) {
+    deltaY = sourceRect.top - targetRect.bottom;
   }
-  return Math.sqrt(dx * dx + dy * dy);
+  return Math.sqrt(deltaX * deltaX + deltaY * deltaY);
 };
 
-const determineDirection = (rect1, rect2) => {
+/** 判定当前元素相对目标元素的方位 */
+const determineDirection = (sourceRect, targetRect) => {
   const directions = [];
-  if (rect1.right <= rect2.left && Math.abs(rect2.left - rect1.right) < props.nearbyThreshold) {
-    directions.push('left'); // 当前元素在目标元素左侧
-  } else if (rect1.left >= rect2.right && Math.abs(rect1.left - rect2.right) < props.nearbyThreshold) {
-    directions.push('right'); // 当前元素在目标元素右侧
+  if (sourceRect.right <= targetRect.left && Math.abs(targetRect.left - sourceRect.right) < props.nearbyThreshold) {
+    directions.push('left');
+  } else if (sourceRect.left >= targetRect.right && Math.abs(sourceRect.left - targetRect.right) < props.nearbyThreshold) {
+    directions.push('right');
   }
-  if (rect1.bottom <= rect2.top && Math.abs(rect2.top - rect1.bottom) < props.nearbyThreshold) {
-    directions.push('top'); // 当前元素在目标元素上方
-  } else if (rect1.top >= rect2.bottom && Math.abs(rect1.top - rect2.bottom) < props.nearbyThreshold) {
-    directions.push('bottom'); // 当前元素在目标元素下方
+  if (sourceRect.bottom <= targetRect.top && Math.abs(targetRect.top - sourceRect.bottom) < props.nearbyThreshold) {
+    directions.push('top');
+  } else if (sourceRect.top >= targetRect.bottom && Math.abs(sourceRect.top - targetRect.bottom) < props.nearbyThreshold) {
+    directions.push('bottom');
   }
-  // 没有明确的单一方向
   if (directions.length === 0) {
-    const center1 = { x: rect1.left + rect1.width / 2, y: rect1.top + rect1.height / 2 };
-    const center2 = { x: rect2.left + rect2.width / 2, y: rect2.top + rect2.height / 2 };
-    const dx = center2.x - center1.x;
-    const dy = center2.y - center1.y;
-    if (dx > 0) directions.push('right');
-    if (dx < 0) directions.push('left');
-    if (dy > 0) directions.push('bottom');
-    if (dy < 0) directions.push('top');
+    const sourceCenter = { x: sourceRect.left + sourceRect.width / 2, y: sourceRect.top + sourceRect.height / 2 };
+    const targetCenter = { x: targetRect.left + targetRect.width / 2, y: targetRect.top + targetRect.height / 2 };
+    const deltaX = targetCenter.x - sourceCenter.x;
+    const deltaY = targetCenter.y - sourceCenter.y;
+    if (deltaX > 0) {
+      directions.push('right');
+    }
+    if (deltaX < 0) {
+      directions.push('left');
+    }
+    if (deltaY > 0) {
+      directions.push('bottom');
+    }
+    if (deltaY < 0) {
+      directions.push('top');
+    }
   }
   return directions;
-};;
+};
 
+/** 收集与其他插槽的重叠信息，并广播附近插槽事件 */
 const detectNearbySlots = () => {
   const currentRect = slotRef.value.getBoundingClientRect();
   const allSlots = Array.from(document.querySelectorAll('.positioned-slot'));
-  const allOtherSlots = allSlots.filter(element => element !== slotRef.value);
+  const allOtherSlots = allSlots.filter((element) => element !== slotRef.value);
 
   const overlappedSlots = [];
   const nearbySlots = [];
 
-  allOtherSlots.forEach(slot => {
-    const slotRect = slot.getBoundingClientRect();
-    let distance = calculateDistance(currentRect, slotRect);
-    console.log('distance', distance);
-
-    // 是否重叠
+  allOtherSlots.forEach((slotElement) => {
+    const slotRect = slotElement.getBoundingClientRect();
+    const distance = calculateDistance(currentRect, slotRect);
     if (distance === 0) {
       overlappedSlots.push({
         sourceId: props.elementId,
-        targetElementId: slot.getAttribute('id'),
-        targetSlot: slot,
+        targetElementId: slotElement.getAttribute('id'),
+        targetSlot: slotElement,
         overlapArea: {
           x: Math.max(currentRect.left, slotRect.left),
           y: Math.max(currentRect.top, slotRect.top),
@@ -127,20 +131,19 @@ const detectNearbySlots = () => {
           height: Math.min(currentRect.bottom, slotRect.bottom) - Math.max(currentRect.top, slotRect.top)
         }
       });
-    }
-    else if (distance < props.nearbyThreshold) {
+    } else if (distance < props.nearbyThreshold) {
       const direction = determineDirection(currentRect, slotRect);
       nearbySlots.push({
         sourceId: props.elementId,
-        targetSlot: slot,
-        distance: distance,
-        direction: direction,
+        targetSlot: slotElement,
+        distance,
+        direction,
         x: currentAdsorption.value.x,
         y: currentAdsorption.value.y
       });
     }
   });
-  nearbySlots.forEach(slotInfo => {
+  nearbySlots.forEach((slotInfo) => {
     emit('nearbySlotDetected', slotInfo);
   });
   return overlappedSlots;
@@ -166,8 +169,11 @@ const handleMouseDown = (event) => {
   });
 }
 
+/** 拖拽过程中更新位置、辅助线可见性与重叠状态 */
 const handleMouseMove = (event) => {
-  if (!isDragging.value) return;
+  if (!isDragging.value) {
+    return;
+  }
   const deltaX = event.clientX - mouseStart.value.x;
   const deltaY = event.clientY - mouseStart.value.y;
   currentPos.value = {
@@ -182,19 +188,16 @@ const handleMouseMove = (event) => {
     adsorptionY: currentAdsorption.value.y
   });
   if (props.adsorptionInfo && props.adsorptionInfo.showNearbySpecialGuides) {
-    props.adsorptionInfo.showNearbySpecialGuides(currentPos.value.x, currentPos.value.y, props.nearbyThreshold, props.elementId, props.showOverlayGuide);
+    props.adsorptionInfo.showNearbySpecialGuides(currentPos.value.x, currentPos.value.y, props.nearbyThreshold, props.elementId);
   }
   const currentRect = slotRef.value.getBoundingClientRect();
   const allSlots = Array.from(document.querySelectorAll('.positioned-slot'));
-  const allOtherSlots = allSlots.filter(element => element !== slotRef.value);
-  let hasNearbySlot = false;
-  allOtherSlots.forEach(slot => {
-    const slotElementId = slot.getAttribute('id');
-    const slotRect = slot.getBoundingClientRect();
+  const allOtherSlots = allSlots.filter((element) => element !== slotRef.value);
+  allOtherSlots.forEach((slotElement) => {
+    const slotElementId = slotElement.getAttribute('id');
+    const slotRect = slotElement.getBoundingClientRect();
     const distance = calculateDistance(currentRect, slotRect);
-
     if (distance < props.nearbyThreshold) {
-      hasNearbySlot = true;
       if (props.adsorptionInfo && props.adsorptionInfo.setSlotGuidesVisibility) {
         props.adsorptionInfo.setSlotGuidesVisibility(slotElementId, true);
       }
@@ -204,36 +207,39 @@ const handleMouseMove = (event) => {
   if (overlappedSlots.length > 0) {
     const overlapData = {
       sourceId: props.elementId,
-      overlappedSlots: overlappedSlots,
+      overlappedSlots,
       position: {
         x: position.value.x,
         y: position.value.y
       }
     };
     emit('slotOverlapped', overlapData);
-    // 当showOverlayGuide为false时，设置插槽覆盖状态为true
     if (props.adsorptionInfo && !props.showOverlayGuide) {
       props.adsorptionInfo.setSlotOverlap(true);
     }
   } else if (props.adsorptionInfo && !props.showOverlayGuide) {
-    // 当没有重叠时，重置插槽覆盖状态
     props.adsorptionInfo.resetSlotOverlap();
   }
 }
 
+/** 将当前插槽的位置与尺寸同步给画布辅助线系统 */
 const updatePositionInfo = () => {
-  if (!props.adsorptionInfo || !props.adsorptionInfo.updateSlotPosition || !slotRef.value) return;
-  const rect = slotRef.value.getBoundingClientRect();
+  if (!props.adsorptionInfo || !props.adsorptionInfo.updateSlotPosition || !slotRef.value) {
+    return;
+  }
+  const slotRect = slotRef.value.getBoundingClientRect();
   const size = {
-    width: rect.width,
-    height: rect.height
+    width: slotRect.width,
+    height: slotRect.height
   };
   props.adsorptionInfo.updateSlotPosition(props.elementId, position.value, size);
 };
 
-const handleMouseUp = (event) => {
-  console.log('handleMouseUp', event);
-  if (!isDragging.value) return;
+/** 松开鼠标时提交吸附后的最终位置并广播 dragEnd */
+const handleMouseUp = () => {
+  if (!isDragging.value) {
+    return;
+  }
   position.value = {
     x: currentAdsorption.value.x,
     y: currentAdsorption.value.y
@@ -268,13 +274,16 @@ onUnmounted(() => {
 });
 
 defineExpose({
+  /** 读取当前插槽位置快照 */
   getCurrentPosition() {
     return { ...position.value };
   },
+  /** 设置插槽位置并同步辅助线 */
   setPosition(newPosition) {
     position.value = { ...newPosition };
     updatePositionInfo();
   },
+  /** 恢复插槽到初始位置并同步辅助线 */
   resetPosition() {
     position.value = { ...props.initialPosition };
     updatePositionInfo();

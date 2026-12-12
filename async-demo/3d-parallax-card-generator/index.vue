@@ -1,116 +1,47 @@
 <template>
-  <div class="app-container">
-    <main class="main-content">
-      <section class="control-panel">
-        <div class="header-actions">
-          <h2>3D 视差卡片生成器</h2>
-          <div class="add-element-wrap">
-            <button class="add-element-btn" @click="addCustomElement" :disabled="customElements.length >= 3">
-              <span>+</span> 添加1个元素
-            </button>
-            <button class="add-element-btn" @click="openDialog">
-              查看源码
-            </button>
-          </div>
-        </div>
+  <app-container>
+    <layout-com title="3D 视差卡片生成器" type="panel"
+      :addLayerBtnList="[{ label: '查看源码', callback: () => { openDialog({ overlayStyle: { zIndex: 1000 } }); } }]">
 
-        <div class="control-groups">
-          <div class="control-section">
-            <h3>基础设置</h3>
-            <div class="control-item">
-              <div class="control-label">
-                <span>视差敏感肌度</span>
-                <span class="value-display">{{ settings.sensitivity.toFixed(1) }}</span>
-              </div>
-              <input type="range" v-model.number="settings.sensitivity" min="0.1" max="30" step="0.1"
-                class="range-control">
-            </div>
-          </div>
+      <control-item label="视差敏感度:" inputType="range" v-model.number="settings.sensitivity"
+        :label-value="settings.sensitivity.toFixed(1)" :slotProps="{ min: 0.1, max: 30, step: 0.1 }" />
 
-          <div class="control-section">
-            <h3>Z轴偏移设置</h3>
+      <control-item label="卡片背景 Z轴偏移:" inputType="range" v-model.number="zOffsets.background"
+        :label-value="`${zOffsets.background}px`" :slotProps="{ min: -500, max: 500, step: 1 }" />
 
-            <div class="z-axis-control">
-              <h4>卡片背景</h4>
-              <div class="control-item">
-                <div class="control-label">
-                  <span>Z轴偏移</span>
-                  <span class="value-display">{{ zOffsets.background }}px</span>
-                </div>
-                <input type="range" v-model.number="zOffsets.background" min="-500" max="500" step="1"
-                  class="range-control">
-              </div>
-            </div>
+      <control-item label="卡片标题 Z轴偏移:" inputType="range" v-model.number="zOffsets.title"
+        :label-value="`${zOffsets.title}px`" :slotProps="{ min: -500, max: 500, step: 1 }" />
 
-            <div class="z-axis-control">
-              <h4>卡片标题</h4>
-              <div class="control-item">
-                <div class="control-label">
-                  <span>Z轴偏移</span>
-                  <span class="value-display">{{ zOffsets.title }}px</span>
-                </div>
-                <input type="range" v-model.number="zOffsets.title" min="-500" max="500" step="1" class="range-control">
-              </div>
-            </div>
+      <control-item label="卡片描述 Z轴偏移:" inputType="range" v-model.number="zOffsets.description"
+        :label-value="`${zOffsets.description}px`" :slotProps="{ min: -500, max: 500, step: 1 }" />
 
-            <div class="z-axis-control">
-              <h4>卡片描述</h4>
-              <div class="control-item">
-                <div class="control-label">
-                  <span>Z轴偏移</span>
-                  <span class="value-display">{{ zOffsets.description }}px</span>
-                </div>
-                <input type="range" v-model.number="zOffsets.description" min="-500" max="500" step="1"
-                  class="range-control">
-              </div>
-            </div>
+      <control-item label="卡片按钮 Z轴偏移:" inputType="range" v-model.number="zOffsets.button"
+        :label-value="`${zOffsets.button}px`" :slotProps="{ min: -500, max: 500, step: 1 }" />
 
-            <div class="z-axis-control">
-              <h4>卡片按钮</h4>
-              <div class="control-item">
-                <div class="control-label">
-                  <span>Z轴偏移</span>
-                  <span class="value-display">{{ zOffsets.button }}px</span>
-                </div>
-                <input type="range" v-model.number="zOffsets.button" min="-500" max="500" step="1"
-                  class="range-control">
-              </div>
-            </div>
+      <template v-for="(element, elementIndex) in customElements" :key="elementIndex">
+        <control-item :label="`自定义元素 ${elementIndex + 1} Z轴偏移:`" inputType="range"
+          v-model.number="zOffsets[`element${elementIndex}`]" :slotProps="{ min: -500, max: 500, step: 1 }">
+          <template #value>
+            <span>{{ zOffsets[`element${elementIndex}`] }}px</span>
+            <custom-btn-com @click.stop="removeCustomElement(elementIndex)">🗑️</custom-btn-com>
+          </template>
+        </control-item>
+      </template>
 
-            <div v-for="(element, index) in customElements" :key="index" class="z-axis-control custom-element-control">
-              <div class="element-header">
-                <h4>自定义元素 {{ index + 1 }}</h4>
-                <button class="remove-btn" @click="removeCustomElement(index)" title="删除此元素">
-                  🗑️
-                </button>
-              </div>
-              <div class="control-item">
-                <div class="control-label">
-                  <span>Z轴偏移</span>
-                  <span class="value-display">{{ zOffsets[`element${index}`] }}px</span>
-                </div>
-                <input type="range" v-model.number="zOffsets[`element${index}`]" min="-500" max="500" step="1"
-                  class="range-control">
-              </div>
-            </div>
-          </div>
+      <div class="action-row">
+        <custom-btn-com :disabled="customElements.length >= 3" @click="addCustomElement">+ 添加元素</custom-btn-com>
+      </div>
 
-          <div class="presets">
-            <h3>预设样式</h3>
-            <div class="preset-buttons">
-              <button @click="loadPreset('basic')">基础视差</button>
-              <button @click="loadPreset('strong')">强烈视差</button>
-              <button @click="loadPreset('extreme')">极端视差</button>
-              <button @click="loadPreset('subtle')">微妙视差</button>
-              <button @click="loadPreset('reset')">重置</button>
-            </div>
-          </div>
-        </div>
-      </section>
+      <div class="preset-row">
+        <custom-btn-com v-for="preset in presetList" :key="preset.key" @click="loadPreset(preset.key)">
+          {{ preset.label }}
+        </custom-btn-com>
+      </div>
+    </layout-com>
 
-      <section class="preview-panel">
-        <h2>预览</h2>
-        <div class="preview-container">
+    <layout-com title="预览" type="preview">
+      <template #preview>
+        <div class="card-stage">
           <ParallaxCard :z-offsets="zOffsets" :sensitivity="settings.sensitivity" :elements="customElements.length"
             :title="cardContent.title" :description="cardContent.description" :button-text="cardContent.buttonText">
             <template v-slot:title>{{ cardContent.title }}</template>
@@ -119,111 +50,136 @@
               <button class="card-button">{{ cardContent.buttonText }}</button>
             </template>
 
-            <template v-for="(element, index) in customElements" :key="index" :v-slot:[`element-${index}`]>
+            <template v-for="(element, elementIndex) in customElements" :key="elementIndex"
+              :v-slot:[`element-${elementIndex}`]>
               <div class="custom-element-content">
                 <div class="element-dot" :style="{ backgroundColor: element.color }"></div>
               </div>
             </template>
           </ParallaxCard>
         </div>
+      </template>
 
-        <div class="code-section">
-          <h2>组件配置代码</h2>
-          <div class="code-container">
-            <pre><code>{{ generateConfigCode }}</code></pre>
-            <button class="copy-button" @click="onCopyClick" :class="{ 'copied': copied }">
-              {{ copied ? '✓ 已复制' : '📋 复至配置' }}
-            </button>
-          </div>
-
-          <div class="usage-example">
-            <h3>使用示例</h3>
-            <pre><code>{{ generateUsageExample }}</code></pre>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
+      <template #code>
+        <code-copy-content :code="generateUsageExample" title="使用示例" />
+      </template>
+    </layout-com>
+  </app-container>
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue';
-import ParallaxCard from './components/index.vue';
+import { ref, reactive, computed } from 'vue'
+import ParallaxCard from './components/index.vue'
+import {
+  customBtnCom,
+  controlItem,
+  codeCopyContent,
+  layoutCom,
+  appContainer,
+} from '../components/form-control/index.vue'
 import baseConfig from '../static/hooks/extends.js'
+
 defineOptions({
   extends: baseConfig({
     customDialog: import('../components/dialog/index.vue'),
   }),
 })
 
-const settings = reactive({
-  sensitivity: 2
-});
-
+/** 卡片文案内容 */
 const cardContent = reactive({
   title: '3D 视差卡片',
-  description: '使用鼠标移动来体验视差效果,每个元素都有独立的z轴深深',
-  buttonText: '探索More'
-});
+  description: '使用鼠标移动来体验视差效果，每个元素都有独立的 z 轴深度',
+  buttonText: '探索更多',
+})
 
+/** 视差交互参数 */
+const settings = reactive({
+  sensitivity: 2,
+})
+
+/** 各图层的 z 轴偏移量，键名与 ParallaxCard 内部图层一一对应 */
 const zOffsets = reactive({
   background: 0,
   title: 100,
   description: 200,
-  button: 300
-});
+  button: 300,
+})
 
-const customElements = ref([]);
+/** 自定义元素列表（上限 3 个） */
+const customElements = ref([])
 
-const copied = ref(false);
+/** 自定义元素的随机取色盘 */
+const COLOR_PALETTE = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD']
 
-const addCustomElement = () => {
-  if (customElements.value.length >= 3) return;
-
-  const index = customElements.value.length;
-  customElements.value.push({
-    color: getRandomColor()
-  });
-
-  zOffsets[`element${index}`] = 10 - index * 5;
-};
-
-const removeCustomElement = (index) => {
-  customElements.value.splice(index, 1);
-
-  for (let i = index; i < customElements.value.length; i++) {
-    zOffsets[`element${i}`] = zOffsets[`element${i + 1}`] || 0;
-  }
-
-  delete zOffsets[`element${customElements.value.length}`];
-};
-
-const getRandomColor = () => {
-  const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD'];
-  return colors[Math.floor(Math.random() * colors.length)];
-};
-
-const onCopyClick = () => {
-  navigator.clipboard.writeText(generateConfigCode.value).then(() => {
-    copied.value = true;
-    setTimeout(() => {
-      copied.value = false;
-    }, 2000);
-  });
-};
-
-const generateConfigCode = computed(() => {
-  const zOffsetsStr = JSON.stringify(zOffsets, null, 2).replace(/\{/g, '').replace(/\}/g, '').trim();
-
-  return `{
-  zOffsets: {
-  ${zOffsetsStr}
+/** 预设样式表：每个预设包含 z 轴偏移与敏感度 */
+const PRESET_TABLE = {
+  basic: {
+    zOffsets: { background: 0, title: 30, description: 20, button: 10, decorationTop: 5, decorationBottom: 8 },
+    sensitivity: 2,
   },
-  sensitivity: ${settings.sensitivity},
-  elements: ${customElements.value.length}
-}`;
-});
+  strong: {
+    zOffsets: { background: 0, title: 100, description: 70, button: 40, decorationTop: 20, decorationBottom: 30 },
+    sensitivity: 5,
+  },
+  subtle: {
+    zOffsets: { background: 0, title: 10, description: 5, button: 3, decorationTop: 2, decorationBottom: 4 },
+    sensitivity: 0.8,
+  },
+  extreme: {
+    zOffsets: { background: 0, title: 200, description: 150, button: 100, decorationTop: 50, decorationBottom: 80 },
+    sensitivity: 10,
+  },
+  reset: {
+    zOffsets: { background: 0, title: 30, description: 20, button: 10, decorationTop: 5, decorationBottom: 8 },
+    sensitivity: 2,
+  },
+}
 
+/** 预设按钮配置（展示顺序与文案） */
+const presetList = [
+  { key: 'basic', label: '基础视差' },
+  { key: 'strong', label: '强烈视差' },
+  { key: 'extreme', label: '极端视差' },
+  { key: 'subtle', label: '微妙视差' },
+  { key: 'reset', label: '重置' },
+]
+
+/** 从取色盘中随机返回一个颜色值 */
+const getRandomColor = () => {
+  return COLOR_PALETTE[Math.floor(Math.random() * COLOR_PALETTE.length)]
+}
+
+/** 新增一个自定义元素（达到上限 3 个时不再添加），并初始化其 z 轴偏移 */
+const addCustomElement = () => {
+  if (customElements.value.length >= 3) {
+    return
+  }
+  const elementIndex = customElements.value.length
+  customElements.value.push({ color: getRandomColor() })
+  zOffsets[`element${elementIndex}`] = 10 - elementIndex * 5
+}
+
+/** 移除指定下标的自定义元素，并顺延清理对应的 z 轴偏移键 */
+const removeCustomElement = (elementIndex) => {
+  customElements.value.splice(elementIndex, 1)
+  for (let shiftIndex = elementIndex; shiftIndex < customElements.value.length; shiftIndex++) {
+    zOffsets[`element${shiftIndex}`] = zOffsets[`element${shiftIndex + 1}`] || 0
+  }
+  delete zOffsets[`element${customElements.value.length}`]
+}
+
+/** 应用指定预设：清空自定义元素，重置 z 轴偏移与敏感度 */
+const loadPreset = (presetKey) => {
+  const selectedPreset = PRESET_TABLE[presetKey]
+  customElements.value = []
+  Object.keys(zOffsets).forEach((offsetKey) => {
+    delete zOffsets[offsetKey]
+  })
+  Object.assign(zOffsets, selectedPreset.zOffsets)
+  settings.sensitivity = selectedPreset.sensitivity
+}
+
+/** 生成组件的使用示例字符串 */
 const generateUsageExample = computed(() => {
   return `<ParallaxCard
   :z-offsets="zOffsets"
@@ -232,413 +188,45 @@ const generateUsageExample = computed(() => {
   title="${cardContent.title}"
   description="${cardContent.description}"
   button-text="${cardContent.buttonText}">
-</ParallaxCard>`;
-});
-
-const loadPreset = (preset) => {
-  const presets = {
-    'basic': {
-      zOffsets: {
-        background: 0,
-        title: 30,
-        description: 20,
-        button: 10,
-        decorationTop: 5,
-        decorationBottom: 8
-      },
-      sensitivity: 2
-    },
-    'strong': {
-      zOffsets: {
-        background: 0,
-        title: 100,
-        description: 70,
-        button: 40,
-        decorationTop: 20,
-        decorationBottom: 30
-      },
-      sensitivity: 5
-    },
-    'subtle': {
-      zOffsets: {
-        background: 0,
-        title: 10,
-        description: 5,
-        button: 3,
-        decorationTop: 2,
-        decorationBottom: 4
-      },
-      sensitivity: 0.8
-    },
-    'extreme': {
-      zOffsets: {
-        background: 0,
-        title: 200,
-        description: 150,
-        button: 100,
-        decorationTop: 50,
-        decorationBottom: 80
-      },
-      sensitivity: 10
-    },
-    'reset': {
-      zOffsets: {
-        background: 0,
-        title: 30,
-        description: 20,
-        button: 10,
-        decorationTop: 5,
-        decorationBottom: 8
-      },
-      sensitivity: 2
-    }
-  };
-
-  const selectedPreset = presets[preset];
-
-  customElements.value = [];
-
-  Object.keys(zOffsets).forEach(key => {
-    delete zOffsets[key];
-  });
-
-  Object.assign(zOffsets, selectedPreset.zOffsets);
-  settings.sensitivity = selectedPreset.sensitivity;
-};
+</ParallaxCard>`
+})
 </script>
 
-<style lang="scss" scoped>
+<style scoped lang="scss">
 @use './async-demo/static/scss/theme.scss';
 
-.app-container {
-  height: calc(100vh - $spacing-md * 2);
-  background-color: $light-gray;
-  padding: $spacing-md;
-  max-width: 1400px;
-  min-width: 1400px;
-  margin: 0 auto;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+.action-row {
+  display: flex;
+  gap: $spacing-sm;
+}
 
-  .main-content {
-    display: flex;
-    gap: $spacing-lg;
-    height: 100%;
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
 
-    .control-panel {
-      @include control-shared;
-      width: calc((100% - $spacing-lg) / 2);
-      flex-shrink: 0;
-      overflow: auto;
-      padding: $spacing-md;
-      box-shadow: $shadow-light;
-      height: calc(100% - $spacing-md * 2);
+.card-stage {
+  @include control-shared;
+  min-height: 480px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+}
 
-      .header-actions {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: $spacing-md;
+.custom-element-content {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
 
-        h2 {
-          color: $dark-gray;
-          margin: 0;
-          font-size: 20px;
-          font-weight: 600;
-        }
-
-        .add-element-wrap {
-          display: flex;
-          gap: $spacing-md;
-          align-items: center;
-          justify-content: center;
-
-          .add-element-btn {
-            @include button-shared;
-            background-color: $primary-color;
-            color: white;
-            gap: $spacing-xs;
-
-            &:hover {
-              background-color: darken($primary-color, 10%);
-            }
-
-            &:disabled {
-              background-color: $medium-gray;
-              cursor: not-allowed;
-            }
-          }
-        }
-      }
-
-      .control-groups {
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-lg;
-
-        .control-section {
-          margin-bottom: $spacing-md;
-
-          h3 {
-            color: $dark-gray;
-            margin: 0 0 $spacing-md 0;
-            font-size: 16px;
-            font-weight: 600;
-            border-bottom: 1px solid $light-gray;
-            padding-bottom: $spacing-sm;
-          }
-        }
-      }
-
-      .z-axis-control {
-        @include control-shared;
-        padding: $spacing-md;
-        margin-bottom: $spacing-md;
-        border: 1px solid $medium-gray;
-        box-shadow: $shadow-light;
-
-        h4 {
-          color: $medium-gray;
-          margin: 0 0 $spacing-md 0;
-          font-size: 14px;
-          font-weight: 500;
-        }
-      }
-
-      .custom-element-control .element-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: $spacing-md;
-
-        .remove-btn {
-          background: transparent;
-          border: none;
-          cursor: pointer;
-          font-size: 16px;
-          padding: 4px;
-          border-radius: 50%;
-          transition: all $transition-speed;
-
-          &:hover {
-            background-color: rgba(255, 0, 0, 0.1);
-          }
-        }
-      }
-
-      .control-item {
-        margin-bottom: $spacing-md;
-
-        &:last-child {
-          margin-bottom: 0;
-        }
-
-        .control-label {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: $spacing-xs;
-
-          span {
-            font-size: 14px;
-            color: $dark-gray;
-          }
-
-          .value-display {
-            color: $primary-color;
-            font-weight: 600;
-          }
-        }
-
-        .range-control {
-          width: 100%;
-          height: 4px;
-          border-radius: 2px;
-          background: $light-gray;
-          outline: none;
-          -webkit-appearance: none;
-
-          &::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            background: $primary-color;
-            cursor: pointer;
-            transition: all $transition-speed;
-
-            &:hover {
-              transform: scale(1.2);
-              box-shadow: 0 0 0 8px rgba(79, 70, 229, 0.1);
-            }
-          }
-
-          &::-moz-range-thumb {
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            background: $primary-color;
-            cursor: pointer;
-            border: none;
-            transition: all $transition-speed;
-
-            &:hover {
-              transform: scale(1.2);
-              box-shadow: 0 0 0 8px rgba(79, 70, 229, 0.1);
-            }
-          }
-        }
-      }
-
-      .presets {
-        margin-top: $spacing-lg;
-
-        h3 {
-          color: $dark-gray;
-          margin: 0 0 $spacing-md 0;
-          font-size: 16px;
-          font-weight: 600;
-        }
-
-        .preset-buttons {
-          display: flex;
-          flex-wrap: wrap;
-          gap: $spacing-sm;
-
-          button {
-            @include button-shared;
-            background-color: $light-gray;
-            color: $dark-gray;
-
-            &:hover {
-              background-color: $medium-gray;
-              color: white;
-            }
-          }
-        }
-      }
-    }
-
-    .preview-panel {
-      @include control-shared;
-      width: calc((100% - $spacing-lg) / 2);
-      flex-shrink: 0;
-      overflow: auto;
-      padding: $spacing-md;
-      box-shadow: $shadow-light;
-      height: calc(100% - $spacing-md * 2);
-
-      h2 {
-        color: $dark-gray;
-        margin: 0 0 $spacing-md 0;
-        font-size: 20px;
-        font-weight: 600;
-      }
-
-      .preview-container {
-        @include control-shared;
-        padding: $spacing-lg;
-        margin-bottom: $spacing-lg;
-        border: 1px solid $medium-gray;
-        box-shadow: $shadow-light;
-        min-height: 400px;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-      }
-
-      .custom-element-content {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        width: 100%;
-        height: 100%;
-
-        .element-dot {
-          width: 50px;
-          height: 50px;
-          border-radius: 50%;
-          opacity: 0.8;
-        }
-      }
-
-
-
-      .code-section {
-        h2 {
-          font-size: 18px;
-          margin-bottom: $spacing-md;
-        }
-
-        .code-container {
-          @include control-shared;
-          padding: $spacing-md;
-          margin-bottom: $spacing-md;
-          border: 1px solid $medium-gray;
-          box-shadow: $shadow-light;
-          position: relative;
-
-          pre {
-            margin: 0;
-            background: $light-gray;
-            padding: $spacing-md;
-            border-radius: $border-radius;
-            overflow-x: auto;
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 13px;
-
-            code {
-              color: $dark-gray;
-            }
-          }
-
-          .copy-button {
-            position: absolute;
-            top: $spacing-sm;
-            right: $spacing-sm;
-            @include button-shared;
-            background-color: $primary-color;
-            color: white;
-            font-size: 12px;
-            padding: $spacing-xs $spacing-sm;
-
-            &:hover {
-              background-color: darken($primary-color, 10%);
-            }
-
-            &.copied {
-              background-color: $success-color;
-            }
-          }
-        }
-
-        .usage-example {
-          h3 {
-            color: $dark-gray;
-            margin: 0 0 $spacing-md 0;
-            font-size: 16px;
-            font-weight: 600;
-          }
-
-          pre {
-            @include control-shared;
-            margin: 0;
-            background: $light-gray;
-            padding: $spacing-md;
-            border-radius: $border-radius;
-            overflow-x: auto;
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 13px;
-            border: 1px solid $medium-gray;
-
-            code {
-              color: $dark-gray;
-            }
-          }
-        }
-      }
-    }
+  .element-dot {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    opacity: 0.8;
   }
 }
 </style>

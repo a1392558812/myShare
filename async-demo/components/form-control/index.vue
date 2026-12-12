@@ -157,39 +157,16 @@ const selectCom = defineComponent({
 const customBtnCom = defineComponent({
   props: {
     disabled: { type: Boolean, default: false },
-    inputType: { type: String, default: "" },
-    slotProps: { type: Object, default: () => ({}) },
   },
   emits: ["click"],
   setup(props, { slots, emit }) {
     const onClick = (e) => {
-      if (props.inputType) {
-        const targetRef =
-          e.target.querySelector("input") ||
-          e.target.querySelector("select") ||
-          null;
-        const val = targetRef ? targetRef.value : null;
-        return emit("click", e, val, targetRef);
-      }
       emit("click", e);
     };
-    const onInputClick = (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-    };
     return () => {
-      return (
-        <button class="custom-btn" disabled={props.disabled} onClick={onClick}>
-          {slots.default ? slots.default() : ""}
-          {props.inputType ? (
-            <inputCom
-              onClick={onInputClick}
-              {...props.slotProps}
-              type={props.inputType}
-            />
-          ) : null}
-        </button>
-      );
+      return (<button class="custom-btn" disabled={props.disabled} onClick={onClick}>
+        {slots.default ? slots.default() : ""}
+      </button>);
     };
   },
 });
@@ -495,6 +472,7 @@ export default {
   background-color: $light-gray;
   color: $dark-gray;
   gap: $spacing-sm;
+  border: 1px solid $medium-gray;
 
   &:hover {
     background-color: $medium-gray;

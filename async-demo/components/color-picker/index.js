@@ -34,7 +34,7 @@ export const rgbaToHex = (rgba, digit = 6) => {
   };
 
   if (digit === 8) {
-    const a = (result[4] ? parseFloat(result[4]) : 1) * 255;
+    const a = Math.round((result[4] ? parseFloat(result[4]) : 1) * 255);
     return `#${toHex(r)}${toHex(g)}${toHex(b)}${toHex(a)}`;
   }
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;

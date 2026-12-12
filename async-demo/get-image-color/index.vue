@@ -1,163 +1,121 @@
 <template>
-  <div class="app-container" @paste="onPaste">
-    <main class="main-content">
-      <section class="control-panel">
-        <div class="header-actions">
-          <h2>图片颜色提取</h2>
-          <div class="add-layer-wrap">
-            <button class="add-layer-btn" @click="openDialog">查看源码</button>
-          </div>
-        </div>
+  <app-container @paste="onPaste">
+    <layout-com title="图片取色与像素拾取" type="panel" style="width: 400px;"
+      :addLayerBtnList="[{ label: '查看源码', callback: () => { openDialog({ overlayStyle: { zIndex: 1000 } }); } }]">
 
-        <div class="controls">
-          <div class="control-group">
-            <div class="control-tips">
-              <div class="tips-title">
-                <h2>提示：</h2>
-              </div>
-              <div class="tips-item">支持屏幕截图后直接在此处粘贴进行转化</div>
-              <div class="tips-item">支持复制文件、复制图片在线地址在此处直接粘贴进行转化</div>
-            </div>
+      <div>
+        <div>支持屏幕截图后直接在此处粘贴进行转化</div>
+        <div>支持复制文件图片、复制base64图片 在此处直接粘贴进行转化</div>
+        <div>在预览区滚动滚轮可缩放（以鼠标位置为中心），按住拖拽可平移图片，点击图片即可拾取该像素颜色</div>
+      </div>
 
-            <div class="control-item">
-              <div class="control-label">
-                <span>图片上传</span>
-                <span class="value-display">{{ imageUrl ? '已加载' : '未设置' }}</span>
-              </div>
-              <div class="actions">
-                <button class="action-btn" @click="clearImage">清空</button>
-                <button class="action-btn" @click="uploadImage">
-                  上传图片
-                  <input ref="fileUploadInputRef" class="file-input" type="file" accept="image/*"
-                    @change="onFileChange" />
-                </button>
-              </div>
-            </div>
+      <div class="inline-labels">
+        <custom-btn-com @click="resetImage">清空</custom-btn-com>
+        <custom-btn-com @click="uploadImage">上传图片</custom-btn-com>
+        <input ref="fileUploadInputRef" class="file-input" type="file" accept="image/*" @change="onFileChange" />
+      </div>
 
-            <div class="control-item">
-              <div class="control-label">
-                <span>图片链接</span>
-              </div>
-              <input type="text" v-model="imageUrl" placeholder="https://... 或 data:image/..." class="text-input" />
-            </div>
+      <control-item label="包裹器宽度:" inputType="number" v-model.number="previewWrapStyle.width"
+        :slotProps="{ step: 1 }" />
+      <control-item label="包裹器高度:" inputType="number" v-model.number="previewWrapStyle.height"
+        :slotProps="{ step: 1 }" />
 
-            <div class="control-item">
-              <div class="control-label">
-                <span>调色板取色数量</span>
-                <span class="value-display">{{ colorNum }}</span>
-              </div>
-              <input type="number" v-model.number="colorNum" min="1" max="99" step="1" class="number-input">
-            </div>
+      <div v-if="imageUrl" class="pick-section">
+        <control-item label="缩放最小倍数:" inputType="number" v-model.number="zoomMin"
+          :slotProps="{ min: 0.01, max: 100, step: 0.01 }" />
 
-            <div class="control-item">
-              <div class="control-label">
-                <span>最小饱和度</span>
-                <span class="value-display">{{ minSaturation }}</span>
-              </div>
-              <input type="range" v-model.number="minSaturation" min="0" max="1" step="0.01" class="number-input">
-            </div>
+        <control-item label="缩放最大倍数:" inputType="number" v-model.number="zoomMax"
+          :slotProps="{ min: 0.01, max: 100, step: 1 }" />
 
-            <div class="control-item">
-              <div class="control-label">
-                <span>最小亮度</span>
-                <span class="value-display">{{ minLightness }}</span>
-              </div>
-              <input type="range" v-model.number="minLightness" min="0" max="1" step="0.01" class="number-input">
-            </div>
+        <custom-btn-com @click="resetZoom">重置缩放</custom-btn-com>
 
-            <div class="control-item">
-              <div class="control-label">
-                <span>最大亮度</span>
-                <span class="value-display">{{ maxLightness }}</span>
-              </div>
-              <input type="range" v-model.number="maxLightness" min="0" max="1" step="0.01" class="number-input">
-            </div>
+        <control-item label="鼠标点击处选取颜色：">
+          <div class="pick-color-chip" :style="{ backgroundColor: selectedColor.rgba }">点击图片区域拾取颜色后，点击按钮复制拾取的颜色</div>
+          <custom-btn-com @click="copyColor(selectedColor.hex)">{{ selectedColor.hex || '--' }}</custom-btn-com>
+          <custom-btn-com @click="copyColor(selectedColor.rgb)">{{ selectedColor.rgb || '--' }}</custom-btn-com>
+          <custom-btn-com @click="copyColor(selectedColor.rgba)">{{ selectedColor.rgba || '--' }}</custom-btn-com>
 
-            <div class="control-item">
-              <div class="control-label">
-                <span>内裁剪比例</span>
-                <span class="value-display">{{ innerCrop }}</span>
-              </div>
-              <input type="range" v-model.number="innerCrop" min="0" max="0.3" step="0.01" class="number-input">
-            </div>
-
-            <div class="control-item">
-              <div class="control-label">
-                <div style="display: flex; align-items: center;">
-                  <span>是否排除角落背景：</span>
-                  <input type="checkbox" v-model="excludeCornerBg" class="number-input"></input>
-                </div>
-                <span class="value-display">{{ excludeCornerBg }}</span>
-              </div>
-            </div>
-
-            <div class="control-item">
-              <div class="control-label">
-                <span>背景颜色容差(0:关闭角落背景过滤,255:严格减少参与统计的颜色)</span>
-                <span class="value-display">{{ bgTolerance }}</span>
-              </div>
-              <input type="number" v-model.number="bgTolerance" min="0" max="255" step="1" class="number-input">
-            </div>
-
-            <div class="control-item">
-              <div class="control-label">
-                <span>透明度过滤阈值（0:完全不忽略透明，255:完全忽略透明）</span>
-                <span class="value-display">{{ alphaThreshold }}</span>
-              </div>
-              <input type="range" v-model.number="alphaThreshold" min="0" max="255" step="1" class="number-input">
-            </div>
-
-            <div class="control-item">
-              <div class="control-label">
-                <span>量化强度(量化太弱即levels过大,颜色离散级数过多，会导致图片上很多没有的颜色也取到了‘)</span>
-                <span class="value-display">{{ levels }}</span>
-              </div>
-              <select type="number" v-model="levels" class="number-input">
-                <option :value="8">8：强聚合、稳定主色。适合 Logo、纯色海报、边缘留白多的素材</option>
-                <option :value="12">12：兼顾稳定与细节。适合插画/UI 素材、适中复杂度的图片</option>
-                <option :value="16">16：默认平衡点。对多数场景能抑制噪声同时保留主色细节。</option>
-                <option :value="24">24：细节更丰富。适合有多色块或轻渐变的图片]</option>
-                <option :value="32">32：保留渐变/摄影细节。适合风景、人像等色彩丰富的照片，但更敏感也更耗时；</option>
-                <option :value="48">48：极高细节。仅在需要非常精细的颜色分布时使用，注意性能</option>
-                <option :value="64">64:超高细节。通常不推荐，除非像素较少且必须捕捉微小色差</option>
-              </select>
+          <div class="inline-labels">
+            <div v-for="key in ['x', 'y']" :key="key" style="flex: 1; overflow: hidden;" class="inline-labels">
+              <span>{{ key }}:</span>
+              <input-com style="flex: 1; width: 100%;" v-model="selectedColor[key]" type="number" />
             </div>
           </div>
-        </div>
+          <custom-btn-com @click="onGetColor">
+            {{ `获取图片坐标(${selectedColor.x},${selectedColor.y})处颜色` }}
+          </custom-btn-com>
+        </control-item>
 
-      </section>
+      </div>
 
-      <section class="preview-panel">
-        <h2>预览</h2>
-        <div class="preview-container">
-          <GetImageColor :src="imageUrl" :alphaThreshold="alphaThreshold" :levels="Number(levels)" :colorNum="colorNum"
-            :minSaturation="minSaturation" :minLightness="minLightness" :maxLightness="maxLightness"
-            :innerCrop="innerCrop" :excludeCornerBg="excludeCornerBg" :bgTolerance="bgTolerance"
-            @colorChange="onColorChange" />
+      <control-item label="调色板取色数量:" inputType="number" v-model.number="colorNum"
+        :slotProps="{ min: 1, max: 99, step: 1 }" />
 
-          <div class="code-section">
-            <h3>调色板(总取色数量：{{ colorList.length }})</h3>
-            <div class="color-palette">
-              <div class="color-item-wrap"
-                v-for="(color, index) in colorList.slice(0, Math.min(colorNum, colorList.length))" :key="index">
-                <div class="color-item" :style="{ backgroundColor: color.hex }"></div>
-                <div class="color-info">
-                  <button class="copy-btn" @click="copyColor(color.hex)">{{ color.hex }}</button>
-                  <button class="copy-btn" @click="copyColor(color.rgba)">{{ color.rgba }}</button>
-                </div>
+      <control-item label="最小饱和度:" inputType="range" v-model.number="minSaturation"
+        :label-value="minSaturation.toFixed(2)" :slotProps="{ min: 0, max: 1, step: 0.01 }" />
+
+      <control-item label="最小亮度:" inputType="range" v-model.number="minLightness" :label-value="minLightness.toFixed(2)"
+        :slotProps="{ min: 0, max: 1, step: 0.01 }" />
+
+      <control-item label="最大亮度:" inputType="range" v-model.number="maxLightness" :label-value="maxLightness.toFixed(2)"
+        :slotProps="{ min: 0, max: 1, step: 0.01 }" />
+
+      <control-item label="内裁剪比例:" inputType="range" v-model.number="innerCrop" :label-value="innerCrop.toFixed(2)"
+        :slotProps="{ min: 0, max: 0.3, step: 0.01 }" />
+
+      <control-item label="排除角落背景:" inputType="checkbox" v-model="excludeCornerBg" />
+
+      <control-item label="背景颜色容差:" inputType="number" v-model.number="bgTolerance"
+        :slotProps="{ min: 0, max: 255, step: 1 }" />
+
+      <control-item label="透明度过滤阈值:" inputType="range" v-model.number="alphaThreshold"
+        :slotProps="{ min: 0, max: 255, step: 1 }" />
+
+      <control-item label="量化强度:" :label-value="levels">
+        <select-com :options="LEVEL_OPTIONS" :model-value="levels" @update:model-value="onLevelsChange" />
+      </control-item>
+    </layout-com>
+
+    <layout-com title="预览" type="preview">
+      <template #preview>
+        <GetImageColor ref="imagePreviewRef" :previewWrapStyle="{
+          width: `${previewWrapStyle.width}px`,
+          height: `${previewWrapStyle.height}px`,
+        }" :src="imageUrl" :alpha-threshold="alphaThreshold" :levels="levels" :min-saturation="minSaturation"
+          :min-lightness="minLightness" :max-lightness="maxLightness" :inner-crop="innerCrop"
+          :exclude-corner-bg="excludeCornerBg" :bg-tolerance="bgTolerance" :zoom-min="zoomMin" :zoom-max="zoomMax"
+          @color-change="onColorChange" @pick="onPick" />
+
+        <div class="color-section">
+          <div>调色板（总取色数量：{{ colorList.length }}）</div>
+          <div class="color-palette">
+            <div class="inline-labels color-item-wrap" v-for="(colorItem, paletteIndex) in visibleColorList"
+              :key="paletteIndex">
+              <div class="color-item" :style="{ backgroundColor: colorItem.hex }"></div>
+              <div class="color-info">
+                <custom-btn-com @click="copyColor(colorItem.hex)">{{ colorItem.hex }}</custom-btn-com>
+                <custom-btn-com @click="copyColor(colorItem.rgba)">{{ colorItem.rgba }}</custom-btn-com>
               </div>
             </div>
           </div>
         </div>
-      </section>
-    </main>
-  </div>
+      </template>
+    </layout-com>
+  </app-container>
 </template>
 
 <script setup>
-import { ref } from 'vue';
-import { toastFun } from '../components/toast/index.js'
+import { ref, computed } from 'vue';
+import { toastFun } from '../components/toast/index.js';
 import baseConfig from '../static/hooks/extends.js';
+import {
+  appContainer,
+  layoutCom,
+  controlItem,
+  inputCom,
+  selectCom,
+  customBtnCom,
+} from '../components/form-control/index.vue';
 import GetImageColor from './components/index.vue';
 
 defineOptions({
@@ -166,340 +124,253 @@ defineOptions({
   }),
 });
 
+/** 量化强度选项：数值越小颜色聚合越强，数值越大保留的细节越多 */
+const LEVEL_OPTIONS = [
+  { value: 8, label: '8：强聚合，适合 Logo、纯色海报等留白较多的素材' },
+  { value: 12, label: '12：兼顾稳定与细节，适合插画与 UI 素材' },
+  { value: 16, label: '16：默认平衡点，多数场景可抑制噪声并保留主色' },
+  { value: 24, label: '24：细节更丰富，适合多色块或轻渐变图片' },
+  { value: 32, label: '32：保留渐变与摄影细节，适合色彩丰富的照片' },
+  { value: 48, label: '48：极高细节，仅在需要精细颜色分布时使用' },
+  { value: 64, label: '64：超高细节，通常不推荐，仅适合像素较少的图片' },
+];
+
+/** 当前图片地址（本地 ObjectURL） */
 const imageUrl = ref('');
+/** 预览组件引用，用于读取指定像素颜色与重置缩放 */
+const imagePreviewRef = ref(null);
+/** 缩放最小倍数 */
+const zoomMin = ref(0.01);
+/** 缩放最大倍数 */
+const zoomMax = ref(100);
+/** 当前拾取的像素颜色与位置 */
+const selectedColor = ref({ hex: '', rgb: '', rgba: '', x: 0, y: 0 });
+/** 调色板取色数量 */
 const colorNum = ref(8);
+/** 子组件返回的调色板颜色列表 */
 const colorList = ref([]);
+/** 隐藏的文件选择框引用 */
 const fileUploadInputRef = ref(null);
+/** 颜色量化级数 */
 const levels = ref(16);
-const minSaturation = ref(0)
-const minLightness = ref(0)
-const maxLightness = ref(1)
-const innerCrop = ref(0)
-const excludeCornerBg = ref(false)
-const bgTolerance = ref(0)
-const alphaThreshold = ref(0)
+/** 参与统计的最小饱和度 */
+const minSaturation = ref(0);
+/** 参与统计的最小亮度 */
+const minLightness = ref(0);
+/** 参与统计的最大亮度 */
+const maxLightness = ref(1);
+/** 四边内裁剪比例 */
+const innerCrop = ref(0);
+/** 是否排除与四角背景色相近的像素 */
+const excludeCornerBg = ref(false);
+/** 背景颜色容差 */
+const bgTolerance = ref(0);
+/** 透明度过滤阈值 */
+const alphaThreshold = ref(0);
+/** 包裹器自定义宽高 */
+const previewWrapStyle = ref({
+  width: 800,
+  height: 360
+})
+
+/** 实际展示的调色板条目（受取色数量限制） */
+const visibleColorList = computed(() => {
+  return colorList.value.slice(0, Math.min(colorNum.value, colorList.value.length));
+});
 
 
+/**
+ * 清空当前图片：释放本地 ObjectURL 缓存并重置调色板与拾取结果。
+ */
+const resetImage = () => {
+  URL.revokeObjectURL(imageUrl.value);
+  imageUrl.value = '';
+  colorList.value = [];
+  selectedColor.value = { hex: '', rgb: '', rgba: '', x: 0, y: 0 };
+};
+
+/**
+ * 切换图片地址，切换前先清理上一张图片与调色板。
+ * @param {String} nextUrl - 新的图片地址
+ */
+const setImageUrl = (nextUrl) => {
+  resetImage();
+  imageUrl.value = nextUrl;
+};
+
+/** 触发隐藏的文件选择框 */
 const uploadImage = () => {
   fileUploadInputRef.value.click();
 };
 
-const clearImage = () => {
-  imageUrl.value = '';
-  colorList.value = [];
+/**
+ * 选择本地图片后生成可预览的 ObjectURL。
+ * @param {Event} event - 文件选择框的 change 事件
+ */
+const onFileChange = (event) => {
+  const selectedFile = event.target.files && event.target.files[0];
+  if (!selectedFile) {
+    return;
+  }
+  setImageUrl(URL.createObjectURL(selectedFile));
 };
 
-const onFileChange = (e) => {
-  const file = e.target.files && e.target.files[0];
-  if (!file) return;
-  const url = URL.createObjectURL(file);
-  imageUrl.value = url;
+/**
+ * 接收子组件提取完成的调色板数据。
+ * @param {Array<Object>} paletteList - 颜色列表，元素形如 { hex, rgba }
+ */
+const onColorChange = (paletteList) => {
+  colorList.value = paletteList;
 };
 
-const onColorChange = (list) => {
-  console.log('onColorChange', list);
-  colorList.value = list;
+/**
+ * 接收子组件回传的像素拾取结果。
+ * @param {{ x: Number, y: Number, hex: String, rgb: String, rgba: String }} colorInfo - 像素颜色（含透明通道）与原始坐标
+ */
+const onPick = (colorInfo) => {
+  selectedColor.value = colorInfo;
 };
 
-const copyColor = (str) => {
-  navigator.clipboard.writeText(str).then(() => {
+/** 重置预览图片的缩放与平移 */
+const resetZoom = () => {
+  imagePreviewRef.value.resetZoom();
+};
+
+/** 按当前输入的像素坐标重新读取颜色 */
+const onGetColor = () => {
+  const colorInfo = imagePreviewRef.value.getColorAt(selectedColor.value.x, selectedColor.value.y);
+  if (!colorInfo) {
+    return;
+  }
+  selectedColor.value = colorInfo;
+};
+
+/**
+ * 复制颜色值到剪贴板并给出提示。
+ * @param {String} colorText - 待复制的颜色文本
+ */
+const copyColor = (colorText) => {
+  if (!colorText) {
+    return;
+  }
+  navigator.clipboard.writeText(colorText).then(() => {
     toastFun.open({
-      message: `复制成功：【${str}】`,
+      message: `复制成功：【${colorText}】`,
       style: {
         width: 'auto',
-        minWidth: 'auto'
+        minWidth: 'auto',
       },
       duration: 2000,
-    })
+    });
   });
 };
 
-const onPaste = (e) => {
-  const dt = e.clipboardData || window.clipboardData;
-  if (!dt) return;
+/**
+ * select 组件回传字符串，统一转换为数字后写入量化级数。
+ * @param {String} selectedLevel - 选中的量化级数
+ */
+const onLevelsChange = (selectedLevel) => {
+  levels.value = Number(selectedLevel);
+};
 
-  const items = dt.items || [];
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    if (item && item.kind === 'file' && item.type && item.type.startsWith('image/')) {
-      const file = item.getAsFile?.() || null;
-      if (file) {
-        const url = URL.createObjectURL(file);
-        imageUrl.value = url;
-        color.value = null;
-        e.preventDefault();
+/**
+ * 处理粘贴：优先读取剪贴板中的图片文件，其次识别图片地址文本。
+ * @param {ClipboardEvent} event - 粘贴事件
+ */
+const onPaste = (event) => {
+  const clipboardData = event.clipboardData || window.clipboardData;
+  if (!clipboardData) {
+    return;
+  }
+
+  const clipboardItems = clipboardData.items || [];
+  for (let itemIndex = 0; itemIndex < clipboardItems.length; itemIndex++) {
+    const clipboardItem = clipboardItems[itemIndex];
+    if (clipboardItem.kind === 'file' && clipboardItem.type.startsWith('image/')) {
+      const imageFile = clipboardItem.getAsFile && clipboardItem.getAsFile();
+      if (imageFile) {
+        setImageUrl(URL.createObjectURL(imageFile));
+        event.preventDefault();
         return;
       }
     }
   }
 
-  const text = dt.getData ? dt.getData('text') : '';
-  const trimmed = (text || '').trim();
-  if (!trimmed) return;
+  const text = clipboardData.getData ? clipboardData.getData('text') : '';
+  const trimmedText = (text || '').trim();
+  if (!trimmedText) {
+    return;
+  }
 
-  if (isDataImageUrl(trimmed) || isHttpUrl(trimmed)) {
-    imageUrl.value = trimmed;
-    color.value = null;
-    e.preventDefault();
+  if (isDataImageUrl(trimmedText)) {
+    setImageUrl(trimmedText);
+    event.preventDefault();
   }
 };
 
-const isHttpUrl = (s) => /^https?:\/\/.+/i.test(s);
-const isDataImageUrl = (s) => /^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(s);
-
+/**
+ * 判断文本是否为 dataURL 形式的图片。
+ * @param {String} text - 待判断的文本
+ * @returns {Boolean} 是否为 dataURL 图片
+ */
+const isDataImageUrl = (text) => {
+  return /^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(text);
+};
 </script>
 
-<style lang="scss" scoped>
+<style scoped lang="scss">
 @use './async-demo/static/scss/theme.scss';
 
-.app-container {
-  height: calc(100vh - $spacing-md * 2);
-  background-color: $light-gray;
+.inline-labels {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+
+  .file-input {
+    display: none;
+  }
+}
+
+.pick-section {
   padding: $spacing-md;
-  max-width: 1400px;
-  min-width: 1400px;
-  margin: 0 auto;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  border-radius: $border-radius;
+  border: 1px solid $medium-gray;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
 
-  .main-content {
+  .pick-color-chip {
+    width: 100%;
+    height: 32px;
+    flex-shrink: 0;
     display: flex;
-    gap: $spacing-lg;
-    height: 100%;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid $medium-gray;
+    border-radius: $border-radius;
+  }
+}
 
-    .control-panel {
-      @include control-shared;
-      width: calc((100% - $spacing-lg) / 2);
-      flex-shrink: 0;
-      overflow: auto;
-      padding: $spacing-md;
-      box-shadow: $shadow-light;
-      height: calc(100% - $spacing-md * 2);
+.color-section {
+  padding: $spacing-md;
 
-      .header-actions {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: $spacing-md;
+  .color-palette {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: $spacing-md;
 
-        h2 {
-          color: $dark-gray;
-          margin: 0;
-          font-size: 20px;
-          font-weight: 600;
-        }
-
-        .add-layer-wrap {
-          display: flex;
-          gap: $spacing-md;
-          align-items: center;
-          justify-content: center;
-
-          .add-layer-btn {
-            @include button-shared;
-            background-color: $primary-color;
-            color: #fff;
-
-            &:hover {
-              background-color: darken($primary-color, 10%);
-            }
-          }
-        }
+    .color-item-wrap {
+      .color-item {
+        width: 60px;
+        height: 60px;
+        border-radius: $border-radius;
+        flex-shrink: 0;
       }
 
-      .controls {
+      .color-info {
         display: flex;
         flex-direction: column;
-        gap: $spacing-lg;
-
-        .control-tips {
-          @include control-shared;
-          display: flex;
-          flex-direction: column;
-          gap: $spacing-xs;
-          padding: $spacing-sm $spacing-md;
-          background-color: rgba($primary-color, 0.06);
-          border: 1px dashed lighten($primary-color, 30%);
-          border-left: 4px solid $primary-color;
-          border-radius: $border-radius;
-          color: $dark-gray;
-
-          .tips-title {
-            font-weight: 600;
-            font-size: 14px;
-            color: $primary-color;
-            margin: 0 0 $spacing-xs 0;
-          }
-
-          .tips-item {
-            font-size: 13px;
-            line-height: 1.6;
-          }
-
-          code {
-            font-family: monospace;
-            background-color: rgba(255, 255, 255, 0.6);
-            padding: 2px 6px;
-            border-radius: $border-radius;
-            color: $dark-gray;
-          }
-        }
-
-        .control-group {
-          display: flex;
-          flex-direction: column;
-          gap: $spacing-md;
-
-          .control-item {
-            display: flex;
-            flex-direction: column;
-            gap: $spacing-xs;
-
-            .control-label {
-              display: flex;
-              justify-content: space-between;
-              font-size: 14px;
-
-              span:first-child {
-                font-weight: 500;
-                color: $dark-gray;
-              }
-
-              .value-display {
-                color: $primary-color;
-                font-family: monospace;
-                font-size: 13px;
-              }
-            }
-
-            .text-input {
-              padding: 8px 12px;
-              border: 1px solid $medium-gray;
-              border-radius: $border-radius;
-              font-size: 14px;
-
-              &:focus {
-                outline: none;
-                border-color: $primary-color;
-              }
-            }
-
-            .number-input {
-              width: auto;
-              padding: 6px 8px;
-              border: 1px solid $medium-gray;
-              border-radius: $border-radius;
-              font-size: 14px;
-              text-align: center;
-
-              &:focus {
-                outline: none;
-                border-color: $primary-color;
-              }
-            }
-
-            .actions {
-              display: flex;
-              gap: $spacing-sm;
-            }
-          }
-        }
-      }
-    }
-
-    .preview-panel {
-      display: flex;
-      flex-direction: column;
-      gap: $spacing-lg;
-      width: calc((100% - $spacing-lg) / 2);
-      flex-shrink: 0;
-      height: calc(100% - $spacing-md * 2);
-
-      h2 {
-        color: $dark-gray;
-        flex-shrink: 0;
-        margin: 0;
-        font-size: 20px;
-        font-weight: 600;
-      }
-
-      .preview-container {
-        flex: 1;
-        flex-shrink: 0;
-        @include control-shared;
-        padding: $spacing-lg;
-        box-shadow: $shadow-light;
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-lg;
-        overflow: auto;
-
-        .code-section {
-          @include control-shared;
-          background: $light-gray;
-          padding: $spacing-md;
-          box-shadow: $shadow-light;
-
-          h3 {
-            margin: 0 0 $spacing-sm 0;
-            color: $dark-gray;
-            font-size: 16px;
-            font-weight: 600;
-          }
-
-          .color-palette {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: $spacing-md;
-
-            .color-item-wrap {
-              display: flex;
-              align-items: center;
-              justify-content: start;
-              gap: $spacing-sm;
-              flex-shrink: 0;
-
-              .color-item {
-                width: 60px;
-                height: 60px;
-                border-radius: $border-radius;
-                box-shadow: $shadow-light;
-                flex-shrink: 0;
-              }
-
-              .color-info {
-                display: flex;
-                flex-direction: column;
-                flex-shrink: 0;
-                gap: $spacing-xs;
-
-                .copy-btn {
-                  font-size: 13px;
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-
-    .action-btn,
-    .copy-btn {
-      @include button-shared;
-      position: relative;
-      background-color: $light-gray;
-      color: $dark-gray;
-
-      .file-input {
-        position: absolute;
-        top: 9999px;
-        left: 9999px;
-        width: 0;
-        height: 0;
-        overflow: hidden;
-      }
-
-      &:hover {
-        background-color: $medium-gray;
+        gap: $spacing-xs;
       }
     }
   }

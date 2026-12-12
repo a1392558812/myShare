@@ -1,6 +1,8 @@
 <template>
-  <div ref="rootRef" class="affix-root" :style="rootStyle">
-    <div class="affix-placeholder" :style="placeholderStyle"></div>
+  <div ref="rootRef" class="affix-root">
+    <div v-if="showPlaceholder" class="affix-placeholder" :style="placeholderStyle">
+      <slot name="placeholder"></slot>
+    </div>
     <div ref="affixRef" class="affix-content" :style="affixStyle">
       <slot />
     </div>
@@ -10,153 +12,217 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 
+/**
+ * Affix 固钉组件（经典 fixed 实现）：监听指定滚动容器，元素到达容器顶部/底部偏移时切换为
+ * position: fixed 并贴住容器边缘，由根节点占位维持文档流。
+ * @property {String} target - 滚动容器：选择器，默认 window（页面滚动）
+ * @property {Number} top - 固定后距容器顶部的偏移（px）
+ * @property {Number} bottom - 固定后距容器底部的偏移（px）
+ * @property {Boolean} placeholder - 固定时是否渲染等高等宽的透明占位元素，默认 true
+ */
 const props = defineProps({
-  // 触发顶部固定后，Affix 的 CSS top（如果未设定，使用 triggerTop 代替）
-  top: { type: Number, default: null },
-  // 触发底部固定后，Affix 的 CSS bottom（如果未设定，使用 triggerBottom 代替）
-  bottom: { type: Number, default: null },
-  // 监听滚动的元素（'window' | 选择器字符串 | 元素实例 | 函数返回元素实例）
-  listenTo: { type: [String, Object, Function], default: 'window' },
-  // 触发顶部固定时，与目标元素顶部的距离（如果未设定，使用 top 代替）
-  triggerTop: { type: Number, default: null },
-  // 触发底部固定时，与目标元素底部的距离（如果未设定，使用 bottom 代替）
-  triggerBottom: { type: Number, default: null },
-  // Affix 的 CSS position（'fixed' | 'absolute'）
-  position: { type: String, default: 'fixed' },
+  target: { type: String, default: 'window' },
+  top: { type: Number, default: 0 },
+  bottom: { type: Number, default: 0 },
+  placeholder: { type: Boolean, default: true },
 })
 
-const emit = defineEmits(['reachBottom', 'reachTop', 'reach-top', 'reach-bottom'])
+/**
+ * 对外事件：
+ * - reach-top：进入顶部固定时触发
+ * - reach-bottom：进入底部固定时触发
+ * - scroll：未固定状态下滚动时触发
+ */
+const emit = defineEmits(['reach-top', 'reach-bottom', 'scroll'])
 
-const isFunction = (fn) => Object.prototype.toString.call(fn) === '[object Function]'
-const isString = (str) => Object.prototype.toString.call(str) === '[object String]'
-const isObject = (obj) => Object.prototype.toString.call(obj) === '[object Object]'
+/** 进入/退出 fixed 的滞回缓冲（px），防止临界区反复抖动 */
+const HYSTERESIS = 2
 
 const rootRef = ref(null)
 const affixRef = ref(null)
-
-const isFixedTop = ref(false)
-const isFixedBottom = ref(false)
-const placeholderHeight = ref(0)
+const isPinnedTop = ref(false)
+const isPinnedBottom = ref(false)
+const contentHeight = ref(0)
 const affixLeft = ref(0)
 const affixWidth = ref('auto')
+/** 滚动容器在视口中的上下边界（已收敛到可视范围内） */
+const containerTop = ref(0)
+const containerBottom = ref(window.innerHeight)
+
+/** 进入 fixed 瞬间的锚点快照：固定期间用这些值推算虚拟位置，避免实时重算 targetRect 引发抖动 */
+const anchorRootTop = ref(0)
+const anchorRootBottom = ref(0)
+const anchorScrollTop = ref(0)
 
 let scrollTarget = null
 let scrollHandler = null
 let resizeHandler = null
+/** rAF 节流标记：一帧内多次 scroll 事件只触发一次 update */
+let rafPending = false
 
-const resolvedTop = computed(() => (props.top != null ? props.top : (props.triggerTop != null ? props.triggerTop : 0)))
-const resolvedBottom = computed(() => (props.bottom != null ? props.bottom : (props.triggerBottom != null ? props.triggerBottom : 0)))
-const triggerTopPx = computed(() => (props.triggerTop != null ? props.triggerTop : (props.top != null ? props.top : 0)))
-const triggerBottomPx = computed(() => (props.triggerBottom != null ? props.triggerBottom : (props.bottom != null ? props.bottom : 0)))
-
-const rootStyle = computed(() => ({ position: props.position === 'absolute' ? 'relative' : undefined }))
-
-const placeholderStyle = computed(() => ({ height: isFixedTop.value || isFixedBottom.value ? `${placeholderHeight.value}px` : '0px' }))
-
-const affixStyle = computed(() => {
-  if (!(isFixedTop.value || isFixedBottom.value)) {
-    return {}
-  }
-  const style = { position: props.position, zIndex: 1000 }
-  if (props.position === 'fixed') {
-    style.left = `${affixLeft.value}px`
-    style.width = typeof affixWidth.value === 'number' ? `${affixWidth.value}px` : affixWidth.value
-  } else {
-    style.left = '0'
-    style.right = '0'
-    style.width = '100%'
-  }
-  if (isFixedTop.value) {
-    style.top = `${resolvedTop.value}px`
-    style.bottom = 'auto'
-  } else if (isFixedBottom.value) {
-    style.bottom = `${resolvedBottom.value}px`
-    style.top = 'auto'
-  }
-  return style
+/** 是否渲染占位元素：仅固定状态且开启 placeholder 时渲染 */
+const showPlaceholder = computed(() => {
+  return props.placeholder && (isPinnedTop.value || isPinnedBottom.value)
 })
 
+/** 占位元素样式：与固定内容等高等宽，透明占位维持文档流，避免页面跳动 */
+const placeholderStyle = computed(() => {
+  return { width: '100%', height: `${contentHeight.value}px` }
+})
+
+/** 内容样式：固定时贴住容器的顶部/底部，并保持原水平位置与宽度；fixed 期间用锚定的容器边界避免抖动 */
+const affixStyle = computed(() => {
+  if (!(isPinnedTop.value || isPinnedBottom.value)) {
+    return {}
+  }
+  const fixedStyle = {
+    position: 'fixed',
+    left: `${affixLeft.value}px`,
+    width: typeof affixWidth.value === 'number' ? `${affixWidth.value}px` : affixWidth.value,
+    zIndex: 1000,
+  }
+  if (isPinnedTop.value) {
+    fixedStyle.top = `${containerTop.value + props.top}px`
+    fixedStyle.bottom = 'auto'
+  } else {
+    fixedStyle.bottom = `${window.innerHeight - containerBottom.value + props.bottom}px`
+    fixedStyle.top = 'auto'
+  }
+  return fixedStyle
+})
+
+/** 读取滚动容器的当前 scrollTop */
+const getCurrentScrollTop = () => {
+  if (scrollTarget === window) {
+    return window.pageYOffset
+  }
+  return scrollTarget ? scrollTarget.scrollTop : 0
+}
+
 const resolveScrollTarget = () => {
-  if (isString(props.listenTo)) {
-    if (props.listenTo === 'window') return window
-    return document.querySelector(props.listenTo)
+  if (!props.target || props.target === 'window') {
+    return window
   }
-  if (isFunction(props.listenTo)) {
-    return props.listenTo()
-  }
-  if (isObject(props.listenTo)) return props.listenTo
-  return window
+  return document.querySelector(props.target)
 }
 
-const measure = () => {
-  const root = rootRef.value
-  const affix = affixRef.value
-  if (!root || !affix) return
-  const rect = root.getBoundingClientRect()
-  placeholderHeight.value = affix.offsetHeight
-  if (props.position === 'fixed') {
-    affixLeft.value = rect.left
-    affixWidth.value = rect.width
+/**
+ * 状态机驱动的固定状态更新：进入与退出使用不同阈值（滞回缓冲），
+ * 进入 fixed 的瞬间冻结锚定快照，fixed 期间用快照推算虚拟位置，
+ * 避免 targetRect 实时重算引发 fixed 样式每帧跳动。
+ */
+const updateAffix = () => {
+  const rootElement = rootRef.value
+  if (!rootElement) {
+    return
+  }
+  const listenTarget = scrollTarget || window
+  const rootRect = rootElement.getBoundingClientRect()
+  const affixElement = affixRef.value
+  contentHeight.value = affixElement ? affixElement.offsetHeight : 0
+  affixLeft.value = rootRect.left
+  affixWidth.value = rootRect.width
+
+  let liveContainerTop = 0
+  let liveContainerBottom = window.innerHeight
+  if (listenTarget !== window && listenTarget.getBoundingClientRect) {
+    const targetRect = listenTarget.getBoundingClientRect()
+    // 容器超出视口时收敛到可视范围，避免固定到视口外
+    liveContainerTop = Math.max(targetRect.top, 0)
+    liveContainerBottom = Math.min(targetRect.bottom, window.innerHeight)
+  }
+
+  // 已固定：检查退出条件（使用滞回缓冲），containerTop/Bottom 维持锚定快照不实时变更
+  if (isPinnedTop.value) {
+    const scrollDelta = getCurrentScrollTop() - anchorScrollTop.value
+    // scrollTop 增大 → 内容视口上移 → 视口坐标减小，所以锚点减去 delta
+    const virtualTop = anchorRootTop.value - scrollDelta
+    if (virtualTop > liveContainerTop + props.top + HYSTERESIS) {
+      isPinnedTop.value = false
+      // 退出 fixed 后恢复实时容器边界
+      containerTop.value = liveContainerTop
+      containerBottom.value = liveContainerBottom
+      emit('scroll', { rootRect, containerTop: liveContainerTop, containerBottom: liveContainerBottom })
+    }
+    return
+  }
+
+  if (isPinnedBottom.value) {
+    const scrollDelta = getCurrentScrollTop() - anchorScrollTop.value
+    const virtualBottom = anchorRootBottom.value - scrollDelta
+    if (virtualBottom < liveContainerBottom - props.bottom - HYSTERESIS) {
+      isPinnedBottom.value = false
+      containerTop.value = liveContainerTop
+      containerBottom.value = liveContainerBottom
+      emit('scroll', { rootRect, containerTop: liveContainerTop, containerBottom: liveContainerBottom })
+    }
+    return
+  }
+
+  // 非固定：实时计算容器边界，检测进入条件；进入瞬间冻结锚定快照
+  containerTop.value = liveContainerTop
+  containerBottom.value = liveContainerBottom
+  const enterTop = rootRect.top <= liveContainerTop + props.top
+  const enterBottom = rootRect.bottom >= liveContainerBottom - props.bottom
+
+  if (enterTop) {
+    isPinnedTop.value = true
+    anchorRootTop.value = rootRect.top
+    anchorRootBottom.value = rootRect.bottom
+    anchorScrollTop.value = getCurrentScrollTop()
+    emit('reach-top', { rootRect, containerTop: liveContainerTop, containerBottom: liveContainerBottom })
+  } else if (enterBottom) {
+    isPinnedBottom.value = true
+    anchorRootTop.value = rootRect.top
+    anchorRootBottom.value = rootRect.bottom
+    anchorScrollTop.value = getCurrentScrollTop()
+    emit('reach-bottom', { rootRect, containerTop: liveContainerTop, containerBottom: liveContainerBottom })
   } else {
-    affixLeft.value = 0
-    affixWidth.value = '100%'
+    emit('scroll', { rootRect, containerTop: liveContainerTop, containerBottom: liveContainerBottom })
   }
 }
 
-const updateAffix = (e) => {
-  // console.log('updateAffix', e)
-  const root = rootRef.value
-  if (!root) return
-  const target = scrollTarget || window
-  const rootRect = root.getBoundingClientRect()
-  let containerTop = 0
-  let containerBottom = window.innerHeight
-  if (target !== window && target && target.getBoundingClientRect) {
-    const tRect = target.getBoundingClientRect()
-    containerTop = tRect.top
-    containerBottom = tRect.bottom
+/** rAF 节流包装：同一帧内多次 scroll 事件只触发一次 updateAffix */
+const scheduleUpdate = () => {
+  if (rafPending) {
+    return
   }
-  const distTop = rootRect.top - containerTop
-  const distBottom = containerBottom - rootRect.bottom
-  const shouldFixTop = distTop <= triggerTopPx.value
-  const shouldFixBottom = distBottom <= triggerBottomPx.value
-
-  // 优先顶部固定，其次底部固定
-  const nextTop = shouldFixTop
-  const nextBottom = !nextTop && shouldFixBottom
-
-  const emitData = {
-    rootRect,
-    containerTop,
-    containerBottom,
-  }
-  if (nextTop) {
-    emit('reach-top', emitData)
-  } else if (nextBottom) {
-    emit('reach-bottom', emitData)
-  } else {
-    emit('scroll', emitData)
-  }
-
-  isFixedTop.value = nextTop
-  isFixedBottom.value = nextBottom
-
-  measure()
+  rafPending = true
+  requestAnimationFrame(() => {
+    rafPending = false
+    updateAffix()
+  })
 }
 
+/** 绑定滚动、窗口尺寸监听，并立即计算一次初始状态 */
 const updateListen = () => {
-  scrollTarget = resolveScrollTarget();
-  scrollHandler = (e) => updateAffix(e);
-  resizeHandler = () => measure();
-
-  (scrollTarget || window).addEventListener('scroll', scrollHandler, { passive: true });
-  window.addEventListener('resize', resizeHandler);
+  scrollTarget = resolveScrollTarget()
+  scrollHandler = () => {
+    scheduleUpdate()
+  }
+  resizeHandler = () => {
+    // resize 时立即更新（不走 rAF 也可，频率低）
+    updateAffix()
+  }
+  // 只有当滚动目标是 window 时才注册 window scroll，避免容器场景下双触发源竞争
+  if (scrollTarget === window) {
+    window.addEventListener('scroll', scrollHandler, { passive: true })
+  } else {
+    scrollTarget.addEventListener('scroll', scrollHandler, { passive: true })
+  }
+  window.addEventListener('resize', resizeHandler)
   updateAffix()
 }
 
+/** 解绑全部监听 */
 const withdrawListen = () => {
-  try { (scrollTarget || window).removeEventListener('scroll', scrollHandler) } catch { }
-  try { window.removeEventListener('resize', resizeHandler) } catch { }
+  if (scrollTarget === window) {
+    window.removeEventListener('scroll', scrollHandler)
+  } else if (scrollTarget) {
+    scrollTarget.removeEventListener('scroll', scrollHandler)
+  }
+  window.removeEventListener('resize', resizeHandler)
+  scrollTarget = null
 }
 
 onMounted(() => {
@@ -167,22 +233,23 @@ onBeforeUnmount(() => {
   withdrawListen()
 })
 
-watch(() => [props.top, props.bottom, props.triggerTop, props.triggerBottom, props.position, props.listenTo], () => {
-  withdrawListen()
-  updateListen()
-})
+watch(
+  () => {
+    return [props.target, props.top, props.bottom, props.placeholder]
+  },
+  () => {
+    withdrawListen()
+    updateListen()
+  }
+)
 </script>
 
 <style scoped lang="scss">
 .affix-root {
   width: 100%;
+}
 
-  .affix-placeholder {
-    width: 100%;
-  }
-
-  .affix-content {
-    width: 100%;
-  }
+.affix-content {
+  width: 100%;
 }
 </style>
